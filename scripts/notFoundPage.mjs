@@ -4,7 +4,7 @@ export const ROOT_MARKER = '<div id="root"></div>';
 const TITLE_404 = '<title>Página não encontrada | Pedro Satin</title>';
 const ROBOTS_NOINDEX = '<meta name="robots" content="noindex" />';
 
-export function buildNotFoundMarkup() {
+function buildNotFoundMarkup() {
   return [
     '<div class="lp lp-not-found">',
     '  <header class="lp-header">',

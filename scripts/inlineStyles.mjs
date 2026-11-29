@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 
-export function styleHash(css) {
+function styleHash(css) {
   return `'sha256-${createHash('sha256').update(css).digest('base64')}'`;
 }
 

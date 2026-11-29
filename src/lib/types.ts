@@ -36,7 +36,7 @@ export interface DomainRegistration {
   source: 'registro.br' | 'rdap.org' | null;
 }
 
-export interface FieldMetric {
+interface FieldMetric {
   p75: number | null;
   category: 'FAST' | 'AVERAGE' | 'SLOW' | null;
 }
@@ -77,7 +77,7 @@ export type { AuditResponse as ContentReport } from '../../shared/report-types';
 
 export type Severity = 'critical' | 'warning' | 'good' | 'info';
 
-export type FindingArea = 'indexacao' | 'desempenho' | 'mobile' | 'seguranca' | 'dominio' | 'conteudo';
+type FindingArea = 'indexacao' | 'desempenho' | 'mobile' | 'seguranca' | 'dominio' | 'conteudo';
 
 export interface Finding {
   id: string;

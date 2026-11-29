@@ -29,6 +29,16 @@ de produção (`[vars]`) não aceita localhost. `wrangler dev --env=""` reescrev
 a URL para o host da rota de produção e recusa a origem `http://localhost:5173`
 com 403, como em produção.
 
+## Testes e tipos
+
+Os testes e a checagem de tipos do Worker rodam pela raiz, com o Vitest e o
+TypeScript instalados lá:
+
+```bash
+npm test             # inclui worker/src/*.test.ts e worker/dev-dispatcher.test.ts
+npm run typecheck    # inclui tsc -p worker/tsconfig.json --noEmit
+```
+
 ## Hosts atendidos
 
 O handler só responde aos hostnames de `ALLOWED_HOSTS`, lista separada por
