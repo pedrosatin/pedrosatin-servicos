@@ -228,12 +228,21 @@ const validateTarget = async (url: URL, dns: DnsCache): Promise<void> => {
   if (status === 'unresolved') throw new AuditError('Não foi possível confirmar o DNS do destino.');
 };
 
-export const normalizeTarget = async (raw: string, dns: DnsCache = new Map()): Promise<URL | null> => {
+const parseTarget = (raw: string): URL | null => {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
   try {
-    const url = new URL(withScheme);
+    return new URL(withScheme);
+  } catch {
+    return null;
+  }
+};
+
+export const normalizeTarget = async (raw: string, dns: DnsCache = new Map()): Promise<URL | null> => {
+  const url = parseTarget(raw);
+  if (!url) return null;
+  try {
     await validateTarget(url, dns);
     return url;
   } catch {
@@ -550,9 +559,16 @@ const MAX_PAGESPEED_BYTES = 12_000_000;
 const PAGESPEED_CACHE_TTL_MS = 10 * 60 * 1000;
 const PAGESPEED_CACHE_MAX_CHARS = 8_000_000;
 
-class PageSpeedCache {
+class IsolateCache {
   private entries = new Map<string, { body: string; expiresAt: number }>();
   private chars = 0;
+  private readonly ttlMs: number;
+  private readonly maxChars: number;
+
+  constructor(ttlMs: number, maxChars: number) {
+    this.ttlMs = ttlMs;
+    this.maxChars = maxChars;
+  }
 
   get(key: string, now: number): string | null {
     const entry = this.entries.get(key);
@@ -563,13 +579,13 @@ class PageSpeedCache {
   }
 
   set(key: string, body: string, now: number): void {
-    if (body.length > PAGESPEED_CACHE_MAX_CHARS) return;
+    if (body.length > this.maxChars) return;
     this.delete(key);
     for (const [oldKey, entry] of this.entries) {
-      if (entry.expiresAt > now && this.chars + body.length <= PAGESPEED_CACHE_MAX_CHARS) break;
+      if (entry.expiresAt > now && this.chars + body.length <= this.maxChars) break;
       this.delete(oldKey);
     }
-    this.entries.set(key, { body, expiresAt: now + PAGESPEED_CACHE_TTL_MS });
+    this.entries.set(key, { body, expiresAt: now + this.ttlMs });
     this.chars += body.length;
   }
 
@@ -586,7 +602,16 @@ class PageSpeedCache {
   }
 }
 
-export const pageSpeedCache = new PageSpeedCache();
+export const pageSpeedCache = new IsolateCache(PAGESPEED_CACHE_TTL_MS, PAGESPEED_CACHE_MAX_CHARS);
+
+const AUDIT_MAX_AGE_S = 120;
+export const AUDIT_CACHE_TTL_MS = AUDIT_MAX_AGE_S * 1000;
+const AUDIT_CACHE_MAX_CHARS = 2_000_000;
+
+export const auditCache = new IsolateCache(AUDIT_CACHE_TTL_MS, AUDIT_CACHE_MAX_CHARS);
+
+const isCacheableAudit = (report: AuditResponse): boolean =>
+  report.ok && !report.error && report.robots !== null && !report.sitemap.error;
 
 export const PAGESPEED_UPSTREAM_LIMITS = {
   perBlockPerMinute: 4,
@@ -874,12 +899,18 @@ const handle = async (request: Request, url: URL, env: Env): Promise<Response> =
   const input = url.searchParams.get('url');
   if (!input) return json({ error: 'Parâmetro "url" é obrigatório.' }, 400, headers);
 
+  const auditReply = (report: AuditResponse): Response => json(report, 200, {
+    ...headers,
+    'cache-control': report.error ? 'no-store' : `public, max-age=${AUDIT_MAX_AGE_S}`,
+  });
+  const cacheKey = parseTarget(input)?.href;
+  const cached = cacheKey ? auditCache.get(cacheKey, Date.now()) : null;
+  if (cached !== null) return auditReply({ ...(JSON.parse(cached) as AuditResponse), input });
+
   try {
     const report = await runAudit(input);
-    return json(report, 200, {
-      ...headers,
-      'cache-control': report.error ? 'no-store' : 'public, max-age=120',
-    });
+    if (cacheKey && isCacheableAudit(report)) auditCache.set(cacheKey, JSON.stringify(report), Date.now());
+    return auditReply(report);
   } catch (error) {
     return json({ ok: false, error: auditErrorMessage(error), input }, 200, { ...headers, 'cache-control': 'no-store' });
   }
