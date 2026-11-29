@@ -823,53 +823,73 @@ const auditErrorMessage = (error: unknown): string => {
     : 'Falha desconhecida ao auditar o site.';
 };
 
+const HSTS = 'max-age=31536000; includeSubDomains';
+
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+const requireHttps = (request: Request, url: URL): Response => {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return json({ error: 'A API só aceita HTTPS.' }, 403, {});
+  }
+  const target = new URL(url);
+  target.protocol = 'https:';
+  return new Response(null, { status: 308, headers: { location: target.href } });
+};
+
+const handle = async (request: Request, url: URL, env: Env): Promise<Response> => {
+  if (!allowedHosts(env).includes(url.hostname)) {
+    return new Response('Not Found', { status: 404, headers: { 'cache-control': 'no-store' } });
+  }
+  if (url.protocol === 'http:' && !LOOPBACK_HOSTS.has(url.hostname)) return requireHttps(request, url);
+
+  const origin = request.headers.get('origin');
+  const headers = corsHeaders(origin, env);
+
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  if (request.method !== 'GET') return json({ error: 'Método não permitido' }, 405, headers);
+
+  const clientIp = request.headers.get('cf-connecting-ip');
+  if (!clientIp) return json({ error: 'Endereço do cliente não confirmado.' }, 403, headers);
+
+  const bucket = url.pathname === '/pagespeed' ? 'pagespeed' : 'audit';
+  const client = rateLimitClient(clientIp);
+  const prefix = rateLimitPrefix(client);
+  const retryAfter = consumeRateLimit(bucket, client, prefix, Date.now());
+  if (retryAfter !== null) {
+    return json({ error: 'Muitas requisições. Tente novamente mais tarde.', code: 'rate_limited' }, 429, {
+      ...headers,
+      'retry-after': retryAfter.toString(),
+    });
+  }
+
+  if (!origin || !allowedOrigins(env).includes(origin)) {
+    return json({ error: 'Origem não autorizada.' }, 403, headers);
+  }
+
+  if (url.pathname === '/pagespeed') return proxyPageSpeed(url, env, headers, prefix);
+  if (url.pathname !== '/audit') {
+    return json({ error: 'Rota não encontrada. Use /audit?url=exemplo.com.br' }, 404, headers);
+  }
+
+  const input = url.searchParams.get('url');
+  if (!input) return json({ error: 'Parâmetro "url" é obrigatório.' }, 400, headers);
+
+  try {
+    const report = await runAudit(input);
+    return json(report, 200, {
+      ...headers,
+      'cache-control': report.error ? 'no-store' : 'public, max-age=120',
+    });
+  } catch (error) {
+    return json({ ok: false, error: auditErrorMessage(error), input }, 200, { ...headers, 'cache-control': 'no-store' });
+  }
+};
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (!allowedHosts(env).includes(url.hostname)) {
-      return new Response('Not Found', { status: 404, headers: { 'cache-control': 'no-store' } });
-    }
-
-    const origin = request.headers.get('origin');
-    const headers = corsHeaders(origin, env);
-
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
-    if (request.method !== 'GET') return json({ error: 'Método não permitido' }, 405, headers);
-
-    const clientIp = request.headers.get('cf-connecting-ip');
-    if (!clientIp) return json({ error: 'Endereço do cliente não confirmado.' }, 403, headers);
-
-    const bucket = url.pathname === '/pagespeed' ? 'pagespeed' : 'audit';
-    const client = rateLimitClient(clientIp);
-    const prefix = rateLimitPrefix(client);
-    const retryAfter = consumeRateLimit(bucket, client, prefix, Date.now());
-    if (retryAfter !== null) {
-      return json({ error: 'Muitas requisições. Tente novamente mais tarde.', code: 'rate_limited' }, 429, {
-        ...headers,
-        'retry-after': retryAfter.toString(),
-      });
-    }
-
-    if (!origin || !allowedOrigins(env).includes(origin)) {
-      return json({ error: 'Origem não autorizada.' }, 403, headers);
-    }
-
-    if (url.pathname === '/pagespeed') return proxyPageSpeed(url, env, headers, prefix);
-    if (url.pathname !== '/audit') {
-      return json({ error: 'Rota não encontrada. Use /audit?url=exemplo.com.br' }, 404, headers);
-    }
-
-    const input = url.searchParams.get('url');
-    if (!input) return json({ error: 'Parâmetro "url" é obrigatório.' }, 400, headers);
-
-    try {
-      const report = await runAudit(input);
-      return json(report, 200, {
-        ...headers,
-        'cache-control': report.error ? 'no-store' : 'public, max-age=120',
-      });
-    } catch (error) {
-      return json({ ok: false, error: auditErrorMessage(error), input }, 200, { ...headers, 'cache-control': 'no-store' });
-    }
+    const response = await handle(request, url, env);
+    if (url.protocol === 'https:') response.headers.set('strict-transport-security', HSTS);
+    return response;
   },
 };
