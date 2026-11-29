@@ -1,3 +1,4 @@
+import { countWhatsAppClick } from '../../lib/analytics';
 import React from 'react';
 import { CONTACT, PROFILE } from '../../lib/config';
 import { auditWhatsAppUrl } from '../../lib/message';
@@ -65,7 +66,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ result, domain }) => {
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={aberto ? fechar : undefined}
+              onClick={() => { if (result) countWhatsAppClick('whatsapp_result_click'); if (aberto) fechar(); }}
             >
               <span className="lp-cta-prefixo">Falar no </span>WhatsApp
             </a>
@@ -119,7 +120,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ result, domain }) => {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={fechar}
+                onClick={() => { if (result) countWhatsAppClick('whatsapp_result_click'); fechar(); }}
               >
                 Falar no WhatsApp
               </a>

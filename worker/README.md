@@ -310,3 +310,73 @@ consultas à PageSpeed Insights numa janela de 60 segundos (80% da cota de
 `pagespeedonline.googleapis.com`, e avisa por e-mail o dono do projeto. O
 alerta não bloqueia o uso e não cobre o teto diário. O disparo e a entrega
 do e-mail não foram testados.
+
+
+## Contagens agregadas
+
+O binding opcional `ANALYTICS` grava no dataset `servicos_events`. Cada chamada
+usa somente `blobs: [evento, status]` e `doubles: [1]`, sem indexes. O status é
+vazio, exceto em `audit_completed`, quando vale `ok` ou `error` conforme o
+resultado de `/audit`. Não há URL auditada, IP, User-Agent, texto de formulário,
+identificador de pessoa/sessão ou cookie nesse payload.
+
+`audit_started` conta requisições de `/audit` aceitas após método, origem,
+limite e parâmetro obrigatório. `audit_completed` conta sua resposta, inclusive
+cache e falhas. Isso mede a etapa do Worker, não o término de todas as fontes
+DNS e PageSpeed do navegador. `whatsapp_result_click` conta links que compartilham
+o resultado; `whatsapp_form_click` conta os links do formulário de orçamento.
+Links genéricos do cabeçalho e CTA só contam quando há resultado.
+
+O navegador envia apenas o enum em texto para `POST /events`, com `keepalive`,
+credenciais omitidas e sem referrer. A rota exige origem autorizada, limita o
+corpo a menos de 64 bytes e recusa valores adicionais. Os cliques seguem sem
+esperar a rede. O envio é best-effort: bloqueadores, falhas de rede e navegação
+podem perder eventos. Origem/CORS não autentica clientes fora do navegador,
+então as contagens também podem incluir cliques repetidos ou forjados. Não
+representam visitantes únicos nem têm garantia de entrega. Ausência do binding
+ou exceção de `writeDataPoint` não muda a resposta da API.
+
+### Plano e ativação
+
+Consulta documental em **2026-11-29**, antes da configuração:
+
+- [Pricing](https://developers.cloudflare.com/analytics/analytics-engine/pricing/)
+  inclui Workers Free com 100.000 pontos escritos/dia e 10.000 consultas/dia.
+  A página informa que a cobrança ainda não começou e apresenta os preços
+  antecipadamente.
+- [Limits](https://developers.cloudflare.com/analytics/analytics-engine/limits/)
+  informa retenção de três meses, até 250 pontos por invocação, 20 blobs e 20
+  doubles por ponto, 16 KB totais em blobs e um index de até 96 bytes.
+
+Assim, o plano documentado cobre este binding. O
+[guia oficial](https://developers.cloudflare.com/analytics/analytics-engine/get-started/)
+orienta declarar `analytics_engine_datasets` no Wrangler e informa que a primeira
+escrita cria o dataset automaticamente, sem criá-lo manualmente no dashboard.
+Não documenta habilitação prévia obrigatória da conta pelo painel.
+A [configuração do Wrangler](https://developers.cloudflare.com/workers/wrangler/configuration/#analytics-engine-datasets)
+confirma essa chave e o descarte local por padrão.
+
+`worker/wrangler.toml` declara o binding de produção. `env.dev` não o declara,
+portanto o desenvolvimento continua sem contagem remota. Nenhum deploy ou
+mudança de conta foi feito nesta implementação. A aceitação real do binding
+pela conta Free e as permissões do token de deploy ainda precisam ser validadas
+pelo operador ao publicar. Se a conta exigir ativação, faça-a manualmente no
+painel antes de publicar com o binding; não há ativação automática neste código.
+Para publicar sem contagem enquanto isso, remova apenas o bloco
+`[[analytics_engine_datasets]]`; o Worker suporta essa ausência.
+
+### Consulta
+
+Com o ID da conta em `CF_ACCOUNT_ID` e um token com `Account Analytics Read` em
+`CF_ANALYTICS_TOKEN`, execute localmente:
+
+```bash
+curl "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/analytics_engine/sql" \
+  --header "Authorization: Bearer ${CF_ANALYTICS_TOKEN}" \
+  --data "SELECT blob1 AS evento, blob2 AS status, SUM(_sample_interval * double1) AS total FROM servicos_events WHERE timestamp >= NOW() - INTERVAL '7' DAY GROUP BY evento, status ORDER BY evento, status"
+```
+
+O fator `_sample_interval` compensa amostragem; os totais podem ser estimados.
+O dataset aparece após a primeira escrita. O token de consulta nunca vai para
+o frontend nem precisa ser adicionado ao Worker. A SQL API e a persistência
+remota não foram exercitadas durante a implementação local.

@@ -6,6 +6,7 @@ interface Env {
   ALLOWED_HOSTS?: string;
   ALLOWED_ORIGINS?: string;
   PSI_KEY?: string;
+  ANALYTICS?: AnalyticsEngineDataset;
 }
 
 const DEFAULT_ORIGINS = [
@@ -49,7 +50,7 @@ const corsHeaders = (origin: string | null, env: Env): Record<string, string> =>
   const allowOrigin = origin && allowed.includes(origin) ? origin : allowed[0];
   return {
     'access-control-allow-origin': allowOrigin,
-    'access-control-allow-methods': 'GET, OPTIONS',
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
     'access-control-allow-headers': 'content-type',
     'access-control-max-age': '86400',
     vary: 'origin',
@@ -861,6 +862,33 @@ const requireHttps = (request: Request, url: URL): Response => {
   return new Response(null, { status: 308, headers: { location: target.href } });
 };
 
+type AggregateEvent = 'audit_started' | 'audit_completed' | 'whatsapp_result_click' | 'whatsapp_form_click';
+
+const countEvent = (env: Env, event: AggregateEvent, status: '' | 'ok' | 'error' = ''): void => {
+  try {
+    env.ANALYTICS?.writeDataPoint({ blobs: [event, status], doubles: [1] });
+  } catch {
+  }
+};
+
+const recordClick = async (request: Request, env: Env, headers: Record<string, string>): Promise<Response> => {
+  const replyHeaders = { ...headers, 'cache-control': 'no-store' };
+  if (request.method !== 'POST') return json({ error: 'Método não permitido' }, 405, replyHeaders);
+  let event: string;
+  try {
+    const body = await readBodyLimited(new Response(request.body), 64, 2000);
+    if (body.bytes >= 64) return json({ error: 'Evento inválido.' }, 400, replyHeaders);
+    event = body.text;
+  } catch {
+    return json({ error: 'Evento inválido.' }, 400, replyHeaders);
+  }
+  if (event !== 'whatsapp_result_click' && event !== 'whatsapp_form_click') {
+    return json({ error: 'Evento inválido.' }, 400, replyHeaders);
+  }
+  countEvent(env, event);
+  return new Response(null, { status: 204, headers: replyHeaders });
+};
+
 const handle = async (request: Request, url: URL, env: Env): Promise<Response> => {
   if (!allowedHosts(env).includes(url.hostname)) {
     return new Response('Not Found', { status: 404, headers: { 'cache-control': 'no-store' } });
@@ -869,6 +897,14 @@ const handle = async (request: Request, url: URL, env: Env): Promise<Response> =
 
   const origin = request.headers.get('origin');
   const headers = corsHeaders(origin, env);
+
+  if (url.pathname === '/events') {
+    if (!origin || !allowedOrigins(env).includes(origin)) {
+      return json({ error: 'Origem não autorizada.' }, 403, headers);
+    }
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+    return recordClick(request, env, headers);
+  }
 
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (request.method !== 'GET') return json({ error: 'Método não permitido' }, 405, headers);
@@ -899,10 +935,14 @@ const handle = async (request: Request, url: URL, env: Env): Promise<Response> =
   const input = url.searchParams.get('url');
   if (!input) return json({ error: 'Parâmetro "url" é obrigatório.' }, 400, headers);
 
-  const auditReply = (report: AuditResponse): Response => json(report, 200, {
-    ...headers,
-    'cache-control': report.error ? 'no-store' : `public, max-age=${AUDIT_MAX_AGE_S}`,
-  });
+  countEvent(env, 'audit_started');
+  const auditReply = (report: AuditResponse): Response => {
+    countEvent(env, 'audit_completed', report.ok ? 'ok' : 'error');
+    return json(report, 200, {
+      ...headers,
+      'cache-control': report.error ? 'no-store' : `public, max-age=${AUDIT_MAX_AGE_S}`,
+    });
+  };
   const cacheKey = parseTarget(input)?.href;
   const cached = cacheKey ? auditCache.get(cacheKey, Date.now()) : null;
   if (cached !== null) return auditReply({ ...(JSON.parse(cached) as AuditResponse), input });
@@ -912,6 +952,7 @@ const handle = async (request: Request, url: URL, env: Env): Promise<Response> =
     if (cacheKey && isCacheableAudit(report)) auditCache.set(cacheKey, JSON.stringify(report), Date.now());
     return auditReply(report);
   } catch (error) {
+    countEvent(env, 'audit_completed', 'error');
     return json({ ok: false, error: auditErrorMessage(error), input }, 200, { ...headers, 'cache-control': 'no-store' });
   }
 };

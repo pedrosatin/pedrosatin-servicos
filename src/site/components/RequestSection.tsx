@@ -1,3 +1,4 @@
+import { countWhatsAppClick } from '../../lib/analytics';
 import React from 'react';
 import { CONTACT, buildWhatsAppUrl } from '../../lib/config';
 import { briefingWhatsAppUrl, type Briefing } from '../../lib/message';
@@ -128,6 +129,7 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
                 <a
                   className="lp-btn lp-btn-solid lp-btn-lg"
                   href={briefingWhatsAppUrl(briefing, result)}
+                  onClick={() => countWhatsAppClick('whatsapp_form_click')}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -169,6 +171,7 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
               <span>WhatsApp</span>
               <a
                 href={buildWhatsAppUrl('Olá Pedro, vim pela sua página de serviços.')}
+                onClick={() => countWhatsAppClick('whatsapp_form_click')}
                 target="_blank"
                 rel="noopener noreferrer"
               >

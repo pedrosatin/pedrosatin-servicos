@@ -13,6 +13,10 @@ routes = [
 ALLOWED_HOSTS = "servicos-api.pedrosatin.com"
 ALLOWED_ORIGINS = "https://servicos.pedrosatin.com,https://pedrosatin.com,https://pedrosatin-servicos.pages.dev"
 
+[[analytics_engine_datasets]]
+binding = "ANALYTICS"
+dataset = "servicos_events"
+
 [observability]
 enabled = true
 

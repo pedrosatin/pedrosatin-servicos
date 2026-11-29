@@ -1,3 +1,4 @@
+import { countWhatsAppClick } from '../../lib/analytics';
 import React from 'react';
 import { CASE_STUDIES, CONTACT, PROFILE } from '../../lib/config';
 import { formatMs } from '../../lib/format';
@@ -283,6 +284,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
             <a
               className="lp-btn lp-btn-solid"
               href={auditWhatsAppUrl(result, domain)}
+          onClick={() => { countWhatsAppClick('whatsapp_result_click'); }}
               target="_blank"
               rel="noopener noreferrer"
             >

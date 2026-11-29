@@ -1,3 +1,4 @@
+import { countWhatsAppClick } from '../../lib/analytics';
 import React from 'react';
 import { auditWhatsAppUrl } from '../../lib/message';
 import type { AuditResult } from '../../lib/types';
@@ -25,6 +26,7 @@ export const CtaSection: React.FC<CtaSectionProps> = ({ result, domain }) => (
         <a
           className="lp-btn lp-btn-ghost lp-btn-lg"
           href={auditWhatsAppUrl(result, domain)}
+          onClick={() => { if (result) countWhatsAppClick('whatsapp_result_click'); }}
           target="_blank"
           rel="noopener noreferrer"
         >
