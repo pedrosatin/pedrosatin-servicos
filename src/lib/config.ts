@@ -57,7 +57,7 @@ export const CASE_STUDIES: CaseStudy[] = [
   },
   {
     domain: 'palpitae.com.br',
-    name: 'Palpitaê',
+    name: 'Palpitae',
     segment: 'Aplicação web',
     summary: 'Plataforma de bolões de futebol em Vite e Cloudflare com domínio próprio.',
   },

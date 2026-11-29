@@ -1,6 +1,6 @@
 import type React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { AuditResult, PageSpeedReport } from '../../lib/types';
 import type { AuditPhase } from '../../lib/useAudit';
 import { HeroAnalysisSection } from './HeroAnalysisSection';
@@ -49,6 +49,10 @@ const renderizar = (
   };
   return render(<HeroAnalysisSection {...props} />);
 };
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('HeroAnalysisSection: anúncios para leitor de tela', () => {
   test('as regiões de status e de alerta já existem, vazias, antes da análise', () => {
@@ -271,6 +275,21 @@ describe('HeroAnalysisSection: resumo ao concluir', () => {
     expect(document.activeElement).toBe(veredito);
   });
 
+  test('clicar em "ver resultado" com movimento reduzido rola sem animação', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+    const { container } = renderizar(
+      'done',
+      resultado({ score: { value: 92, label: 'Bem resolvido' } }),
+    );
+    const veredito = container.querySelector('#resultado') as HTMLElement;
+    const rolar = vi.fn();
+    veredito.scrollIntoView = rolar;
+
+    fireEvent.click(screen.getByRole('link', { name: 'ver resultado' }));
+
+    expect(rolar).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+  });
+
   test('clicar em "ver resultado" quando o veredito não está no DOM não lança erro', () => {
     renderizar('done', resultado({ score: { value: 92, label: 'Bem resolvido' } }), null, {
       counts: null,
@@ -278,5 +297,19 @@ describe('HeroAnalysisSection: resumo ao concluir', () => {
 
     const link = screen.getByRole('link', { name: 'ver resultado' });
     expect(() => fireEvent.click(link)).not.toThrow();
+  });
+});
+
+describe('HeroAnalysisSection: campo de endereço', () => {
+  test('pede teclado de endereço no celular, sem correção e com "ir" no Enter', () => {
+    renderizar('idle');
+
+    const campo = screen.getByRole('textbox', { name: 'Endereço do site a analisar' });
+    expect(campo).toHaveAttribute('inputmode', 'url');
+    expect(campo).toHaveAttribute('autocapitalize', 'off');
+    expect(campo).toHaveAttribute('autocorrect', 'off');
+    expect(campo).toHaveAttribute('spellcheck', 'false');
+    expect(campo).toHaveAttribute('enterkeyhint', 'go');
+    expect(campo).not.toHaveAttribute('type', 'url');
   });
 });

@@ -24,7 +24,11 @@ export const WorkSection: React.FC<WorkSectionProps> = ({ onAnalyze }) => (
               <a href={`https://${item.domain}`} target="_blank" rel="noopener noreferrer">
                 {item.domain}
               </a>
-              <button type="button" onClick={() => onAnalyze(item.domain)}>
+              <button
+                type="button"
+                aria-label={`analisar este: ${item.domain}`}
+                onClick={() => onAnalyze(item.domain)}
+              >
                 analisar este
               </button>
             </div>

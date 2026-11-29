@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Briefing } from '../lib/message';
+import { comportamentoDaRolagem } from '../lib/rolagem';
 import { ID_CAMPO_NOME } from './fieldIds';
 
 const BRIEFING_VAZIO: Briefing = {
@@ -11,7 +12,7 @@ const BRIEFING_VAZIO: Briefing = {
 };
 
 const irParaOFormulario = (): void => {
-  document.getElementById('atendimento')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.getElementById('atendimento')?.scrollIntoView({ behavior: comportamentoDaRolagem(), block: 'start' });
   document.getElementById(ID_CAMPO_NOME)?.focus({ preventScroll: true });
 };
 

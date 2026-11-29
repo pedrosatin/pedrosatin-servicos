@@ -1,5 +1,6 @@
 import React from 'react';
 import { resumoDoVeredito } from '../../lib/anuncio';
+import { comportamentoDaRolagem } from '../../lib/rolagem';
 import type { AuditResult } from '../../lib/types';
 import type { AuditPhase } from '../../lib/useAudit';
 
@@ -13,7 +14,7 @@ interface ResumoDoTerminalProps {
 const irParaOResultado = (event: React.MouseEvent): void => {
   event.preventDefault();
   const alvo = document.getElementById(ID_RESULTADO);
-  alvo?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  alvo?.scrollIntoView({ behavior: comportamentoDaRolagem(), block: 'start' });
   alvo?.focus({ preventScroll: true });
 };
 
