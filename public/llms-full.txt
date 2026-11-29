@@ -65,10 +65,14 @@ Depende do escopo definido. Publicações com apontamento de domínio próprio e
 ### Com que tipos de tecnologias você trabalha?
 O trabalho abrange principalmente TypeScript e o ecossistema web moderno: React, Next.js, Vite e Node.js no desenvolvimento; Supabase, Firebase e PostgreSQL para persistência; Vercel, Cloudflare, VPS e AWS para infraestrutura e deploy; Stripe, Asaas e Mercado Pago para pagamentos.
 
-## 4. Casos Reais
-- [servicos.pedrosatin.com](https://servicos.pedrosatin.com): Landing page com nota máxima de desempenho, zero scripts de terceiros bloqueantes e renderização estática.
-- [pedrosatin.com](https://pedrosatin.com): Portfólio de engenharia em Astro, HTML estático servido por CDN e indexado no Google e Bing.
-- [silvasatin.adv.br](https://silvasatin.adv.br): Site institucional de advocacia em Maringá-PR, responsivo e presente na busca.
-- [trincaconstrutora.com.br](https://trincaconstrutora.com.br): Landing page de construtora em Maringá-PR, com simulador de financiamento Caixa (Minha Casa Minha Vida e SBPE) e HTML pré-renderizado.
-- [palpitae.com.br](https://palpitae.com.br): Plataforma web de bolões de futebol desenvolvida em Vite e Cloudflare.
-- [kpopquiz.online](https://kpopquiz.online): site bilíngue de jogos diários e perguntas em Astro e Preact com domínio próprio.
+## 4. Casos reais
+
+### Clientes
+- [silvasatin.adv.br](https://silvasatin.adv.br): Site institucional de advocacia em Maringá-PR, com domínio .adv.br próprio e mapa do Google só sob demanda. PageSpeed mobile 100 e LCP 0,8 s (medição de 29/11/2026 pelo analisador de servicos.pedrosatin.com).
+- [trincaconstrutora.com.br](https://trincaconstrutora.com.br): Landing page de construtora em Maringá-PR, com simulador de financiamento Caixa (Minha Casa Minha Vida e SBPE) e HTML pré-renderizado. PageSpeed mobile 98 e LCP 1,4 s (medição de 29/11/2026 pelo analisador de servicos.pedrosatin.com).
+
+### Projetos próprios
+- [servicos.pedrosatin.com](https://servicos.pedrosatin.com): Landing page com auditoria técnica em tempo real, sem scripts de terceiros bloqueantes e HTML pré-renderizado. PageSpeed mobile 99 e LCP 1,7 s (medição de 29/11/2026 pelo analisador de servicos.pedrosatin.com).
+- [pedrosatin.com](https://pedrosatin.com): Portfólio de engenharia em Astro, HTML estático servido por CDN e indexado no Google e Bing. PageSpeed mobile 94 e LCP 2,7 s (medição de 29/11/2026 pelo analisador de servicos.pedrosatin.com).
+- [palpitae.com.br](https://palpitae.com.br): Plataforma web de bolões de futebol em Vite e Cloudflare, com jogos e placares atualizados sozinhos durante o dia.
+- [kpopquiz.online](https://kpopquiz.online): site bilíngue de jogos diários e perguntas em Astro e Preact, com desafios publicados todo dia a partir de Wikipedia e Wikidata.
