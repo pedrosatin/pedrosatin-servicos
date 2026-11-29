@@ -122,3 +122,12 @@ describe('RequestSection: o que acontece depois', () => {
     expect(faq.a.join(' ')).toContain(PRAZO_DEPLOY);
   });
 });
+
+describe('RequestSection: campo de atividade', () => {
+  test('o exemplo do campo evita sigla técnica', () => {
+    render(<Formulario />);
+
+    const campo = screen.getByRole('textbox', { name: 'Atividade ou projeto' });
+    expect(campo).toHaveAttribute('placeholder', 'app feito com IA, sistema, clínica, loja virtual');
+  });
+});

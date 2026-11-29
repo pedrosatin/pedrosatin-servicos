@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { countBySeverity, groupByArea } from '../lib/achados';
-import { isValidDomain, normalizeDomain } from '../lib/dominio';
+import { avisoDeRedeSocial, isValidDomain, normalizeDomain } from '../lib/dominio';
 import { comportamentoDaRolagem } from '../lib/rolagem';
 import type { PageSpeedReport } from '../lib/types';
 import { useAudit } from '../lib/useAudit';
@@ -31,8 +31,9 @@ export const useAnaliseDaLanding = () => {
   const [input, setInput] = useState('');
   const [desktop, setDesktop] = useState<PageSpeedReport | null>(null);
   const [desktopState, setDesktopState] = useState<DesktopState>('idle');
+  const [avisoRedeSocial, setAvisoRedeSocial] = useState<string | null>(null);
 
-  const { phase, steps, result, error, domain, start } = useAudit();
+  const { phase, steps, result, error, domain, start, reset } = useAudit();
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const queuedPresetRef = useRef<string | null>(null);
@@ -54,6 +55,14 @@ export const useAnaliseDaLanding = () => {
 
     setDesktop(null);
     setDesktopState('idle');
+
+    const aviso = avisoDeRedeSocial(target);
+    setAvisoRedeSocial(aviso);
+    if (aviso) {
+      reset();
+      return;
+    }
+
     preloadSecoesDaAnalise();
 
     const medicaoComputador = medirComputador(normalizeDomain(target));
@@ -113,6 +122,7 @@ export const useAnaliseDaLanding = () => {
     steps,
     result,
     error,
+    avisoRedeSocial,
     domain,
     input,
     setInput,

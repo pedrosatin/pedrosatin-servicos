@@ -1,7 +1,7 @@
 import React from 'react';
 import { CASE_STUDIES, CONTACT, PROFILE } from '../../lib/config';
 import { formatMs } from '../../lib/format';
-import { auditWhatsAppUrl } from '../../lib/message';
+import { auditWhatsAppUrl, semSiteWhatsAppUrl } from '../../lib/message';
 import { googleIndexUrl } from '../../lib/dominio';
 import type { AuditResult, AuditStep, PageSpeedReport } from '../../lib/types';
 import type { AuditPhase } from '../../lib/useAudit';
@@ -27,6 +27,7 @@ interface HeroAnalysisSectionProps {
   steps: AuditStep[];
   result: AuditResult | null;
   error: string | null;
+  avisoRedeSocial?: string | null;
   domain: string;
   input: string;
   onInputChange: (value: string) => void;
@@ -44,6 +45,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
   steps,
   result,
   error,
+  avisoRedeSocial = null,
   domain,
   input,
   onInputChange,
@@ -68,7 +70,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
             Também crio sites para clínicas, lojas e escritórios que ainda não têm site ou precisam refazer ou corrigir um site antigo.
           </p>
           <p className="lp-lede">
-            Deploy com domínio próprio, banco de dados real, correção de bugs e velocidade no celular. Sem mensalidade, código 100% seu. Tem um link público ou protótipo? Teste a saúde dele abaixo.
+            Coloco no ar com endereço próprio, ligo o banco de dados, corrijo o que quebrou e deixo rápido no celular. Sem mensalidade, código 100% seu. Já tem o link do site ou do protótipo? Veja abaixo como ele está.
           </p>
         </div>
 
@@ -109,9 +111,9 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
               <span />
               <span />
             </div>
-            <span className="lp-terminal-title">auditoria{domain ? `: ${domain}` : ''}</span>
+            <span className="lp-terminal-title">análise{domain ? `: ${domain}` : ''}</span>
             <span className="lp-terminal-meta">
-              {phase === 'running' ? 'executando' : phase === 'done' ? 'concluída' : 'aguardando'}
+              {phase === 'running' ? 'em andamento' : phase === 'done' ? 'concluída' : 'pronta'}
             </span>
           </div>
 
@@ -139,13 +141,13 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
                 className="lp-prompt-run"
                 disabled={phase === 'running' || !input.trim()}
               >
-                {phase === 'running' ? 'analisando' : 'executar'}
+                {phase === 'running' ? 'analisando' : 'analisar'}
               </button>
             </form>
 
             {phase === 'idle' && steps.length === 0 && (
               <div className="lp-hint">
-                <p>Já publicou em um link temporário ou domínio? Teste seu projeto ou analise um destes:</p>
+                <p>Cole o endereço do seu site, mesmo que seja um link temporário, ou teste com um destes:</p>
                 <div className="lp-presets">
                   {CASE_STUDIES.map((item) => (
                     <button key={item.domain} type="button" onClick={() => onAnalyze(item.domain)}>
@@ -183,7 +185,17 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
             <ResumoDoTerminal phase={phase} result={result} />
 
             <p className="lp-error" role="alert">
-              {error}
+              {avisoRedeSocial ? (
+                <>
+                  {avisoRedeSocial} Ainda não tem site?{' '}
+                  <a href={semSiteWhatsAppUrl()} target="_blank" rel="noopener noreferrer">
+                    Fale comigo no WhatsApp
+                  </a>
+                  .
+                </>
+              ) : (
+                error
+              )}
             </p>
           </div>
         </div>
@@ -206,7 +218,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
               ) : (
                 <div className="lp-device-idle">
                   <p>A captura do seu site aparece aqui</p>
-                  <span>gerada pelo Google em aparelho móvel simulado</span>
+                  <span>gerada pelo Google num celular simulado</span>
                 </div>
               )}
             </div>

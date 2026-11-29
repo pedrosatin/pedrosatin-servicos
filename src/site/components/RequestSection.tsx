@@ -62,7 +62,7 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
                       onChange={(event) =>
                         onChange({ ...briefing, activity: event.target.value })
                       }
-                      placeholder="aplicação web, MVP, SaaS, clínica, e-commerce"
+                      placeholder="app feito com IA, sistema, clínica, loja virtual"
                     />
                   </label>
                 </div>

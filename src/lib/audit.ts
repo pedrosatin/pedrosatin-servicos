@@ -7,7 +7,7 @@ import {
   fetchPageSpeed,
   fetchRegistration,
 } from './sources';
-import { isValidDomain, normalizeDomain } from './dominio';
+import { avisoDeRedeSocial, isValidDomain, normalizeDomain } from './dominio';
 import type { AuditResult, AuditStep } from './types';
 
 export const createSteps = (domain: string): AuditStep[] => [
@@ -101,6 +101,9 @@ export const runAudit = async (
 ): Promise<AuditResult> => {
   const domain = normalizeDomain(rawInput);
   const { onStep, strategy = 'mobile', includePageSpeed = true } = options;
+
+  const avisoRedeSocial = avisoDeRedeSocial(rawInput);
+  if (avisoRedeSocial) throw new Error(avisoRedeSocial);
 
   if (!isValidDomain(domain)) {
     throw new Error('Endereço inválido. Use o formato exemplo.com.br');

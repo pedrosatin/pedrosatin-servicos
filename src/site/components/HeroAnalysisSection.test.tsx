@@ -1,5 +1,5 @@
 import type React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { AuditResult, PageSpeedReport } from '../../lib/types';
 import type { AuditPhase } from '../../lib/useAudit';
@@ -324,5 +324,69 @@ describe('HeroAnalysisSection: oferta', () => {
     expect(titulo.nextElementSibling).toHaveTextContent(
       'Também crio sites para clínicas, lojas e escritórios que ainda não têm site ou precisam refazer ou corrigir um site antigo.',
     );
+  });
+});
+
+describe('HeroAnalysisSection: primeira dobra sem jargão', () => {
+  test('o segundo parágrafo troca o jargão técnico por linguagem comum', () => {
+    renderizar('idle');
+
+    const ledes = document.querySelectorAll('.lp-lede');
+    expect(ledes).toHaveLength(2);
+    expect(ledes[1]).toHaveTextContent(
+      'Coloco no ar com endereço próprio, ligo o banco de dados, corrijo o que quebrou e deixo rápido no celular. Sem mensalidade, código 100% seu.',
+    );
+    expect(ledes[1]?.textContent).not.toMatch(/Deploy|saúde/);
+  });
+
+  test.each([
+    ['idle', 'analisar', 'pronta'],
+    ['running', 'analisando', 'em andamento'],
+    ['done', 'analisar', 'concluída'],
+  ] as Array<[AuditPhase, string, string]>)(
+    'na fase %s o botão diz "%s" e o terminal mostra "%s"',
+    (phase, botao, estado) => {
+      const { container } = renderizar(phase, phase === 'done' ? resultado({}) : null);
+
+      expect(screen.getByRole('button', { name: botao })).toBeInTheDocument();
+      expect(container.querySelector('.lp-terminal-meta')).toHaveTextContent(estado);
+      expect(container.querySelector('.lp-terminal-title')).toHaveTextContent('análise: exemplo.com.br');
+    },
+  );
+
+  test('o convite do terminal não fala em "publicar" nem em "domínio"', () => {
+    renderizar('idle', null, null, { steps: [] });
+
+    const convite = document.querySelector('.lp-hint p');
+    expect(convite).toHaveTextContent(
+      'Cole o endereço do seu site, mesmo que seja um link temporário, ou teste com um destes:',
+    );
+  });
+});
+
+describe('HeroAnalysisSection: aviso de perfil de rede social', () => {
+  const aviso =
+    'Esse endereço é de um perfil do Instagram. A análise funciona com site próprio, como suaempresa.com.br, e não com perfil de rede social.';
+
+  test('explica o motivo na região de alerta e oferece o WhatsApp para quem não tem site', () => {
+    renderizar('idle', null, null, { avisoRedeSocial: aviso });
+
+    const alerta = screen.getByRole('alert');
+    expect(alerta).toHaveTextContent(`${aviso} Ainda não tem site? Fale comigo no WhatsApp.`);
+    const link = within(alerta).getByRole('link', { name: 'Fale comigo no WhatsApp' });
+    expect(link.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/\d+\?text=/);
+    expect(decodeURIComponent(link.getAttribute('href') ?? '')).toContain('Ainda não tenho site');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByRole('status')).toHaveTextContent(/^$/);
+  });
+
+  test('o aviso tem prioridade sobre uma mensagem de erro antiga', () => {
+    renderizar('error', null, 'Endereço inválido. Use o formato exemplo.com.br', {
+      avisoRedeSocial: aviso,
+    });
+
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Endereço inválido');
+    expect(screen.getByRole('alert')).toHaveTextContent(aviso);
   });
 });

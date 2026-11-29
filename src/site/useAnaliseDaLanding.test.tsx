@@ -271,4 +271,34 @@ describe('useAnaliseDaLanding', () => {
 
     await waitFor(() => expect(registro.scrollTop).toBe(480));
   });
+
+  test.each([
+    'instagram.com/padariadobairro',
+    'https://www.instagram.com/padariadobairro/',
+    'instagr.am/padariadobairro',
+    '@padariadobairro',
+  ])('avisa e não gasta cota da API quando recebe o perfil %s', (perfil) => {
+    const { result } = renderHook(() => useAnaliseDaLanding());
+
+    act(() => result.current.setInput(perfil));
+    act(() => result.current.submit(evento));
+
+    expect(result.current.avisoRedeSocial).toMatch(/^Esse endereço é de um perfil/);
+    expect(iniciadas).toEqual([]);
+    expect(sources.fetchPageSpeed).not.toHaveBeenCalled();
+    expect(result.current.desktopState).toBe('idle');
+  });
+
+  test('o aviso some quando o visitante analisa um site próprio', async () => {
+    vi.mocked(sources.fetchPageSpeed).mockResolvedValue(pagespeed('desktop'));
+    const { result } = renderHook(() => useAnaliseDaLanding());
+
+    act(() => result.current.runFor('instagram.com/padariadobairro'));
+    expect(result.current.avisoRedeSocial).not.toBeNull();
+
+    act(() => result.current.runFor('padariadobairro.com.br'));
+    expect(result.current.avisoRedeSocial).toBeNull();
+    expect(iniciadas).toEqual(['padariadobairro.com.br']);
+    await terminar();
+  });
 });

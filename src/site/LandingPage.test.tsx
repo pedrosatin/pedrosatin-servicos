@@ -90,7 +90,7 @@ const useMockAudit = criarMockAudit(true);
 
 const executarAnalise = (dominio: string): void => {
   const input = screen.getByRole('textbox', { name: /Endereço do site a analisar/i });
-  const button = screen.getByRole('button', { name: /executar/i });
+  const button = screen.getByRole('button', { name: 'analisar' });
   fireEvent.change(input, { target: { value: dominio } });
   fireEvent.click(button);
 };
@@ -153,6 +153,24 @@ describe('LandingPage', () => {
     );
   }, 15_000);
 
+  test('perfil do Instagram no campo mostra o aviso e não dispara a análise', () => {
+    const start = vi.fn();
+    vi.spyOn(useAudit, 'useAudit').mockImplementation(() => ({
+      ...useMockAudit(),
+      start,
+    }));
+
+    render(<LandingPage />);
+    executarAnalise('https://www.instagram.com/padariadobairro');
+
+    const alerta = screen.getByRole('alert');
+    expect(alerta).toHaveTextContent(
+      'Esse endereço é de um perfil do Instagram. A análise funciona com site próprio, como suaempresa.com.br, e não com perfil de rede social. Ainda não tem site? Fale comigo no WhatsApp.',
+    );
+    expect(start).not.toHaveBeenCalled();
+    expect(sources.fetchPageSpeed).not.toHaveBeenCalled();
+  });
+
   test('o primeiro elemento focável é o link de pular, e ele põe o foco no campo', () => {
     vi.spyOn(useAudit, 'useAudit').mockImplementation(useMockAudit);
     Element.prototype.scrollIntoView = vi.fn();
@@ -206,8 +224,8 @@ describe('LandingPage', () => {
     render(<LandingPage />);
     fireEvent.change(screen.getByRole('textbox', { name: 'Nome' }), { target: { value: 'Ana' } });
 
-    fireEvent.click(screen.getByRole('link', { name: /Quero resolver isso: Deploy/ }));
-    fireEvent.click(screen.getByRole('link', { name: /Quero resolver isso: SEO/ }));
+    fireEvent.click(screen.getByRole('link', { name: /Quero resolver isso: Colocar seu site no ar/ }));
+    fireEvent.click(screen.getByRole('link', { name: /Quero resolver isso: Aparecer no Google/ }));
 
     expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveValue('Ana');
     expect(

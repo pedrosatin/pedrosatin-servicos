@@ -646,6 +646,13 @@
   font-size: 0.78rem;
 }
 
+.lp-error a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .lp-error:empty {
   margin: 0;
   padding: 0;

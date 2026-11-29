@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { auditWhatsAppUrl, briefingWhatsAppUrl } from './message';
+import { auditWhatsAppUrl, briefingWhatsAppUrl, semSiteWhatsAppUrl } from './message';
 import { buildWhatsAppUrl } from './config';
 import { normalizeDomain } from './dominio';
 import { NEEDS } from './services';
@@ -230,4 +230,13 @@ describe('message', () => {
       );
     });
   });
+
+  describe('semSiteWhatsAppUrl', () => {
+    it('conta que a pessoa ainda não tem site, só perfil em rede social', () => {
+      expect(semSiteWhatsAppUrl()).toBe(
+        'mock_url:Olá Pedro, vim pela sua página de serviços. Ainda não tenho site, só perfil em rede social, e quero conversar sobre criar um.',
+      );
+    });
+  });
 });
+
