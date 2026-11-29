@@ -4,6 +4,8 @@ export const NEEDS = {
   integrar: 'Preciso integrar banco de dados, login ou pagamentos',
   lento: 'Meu site feito com IA está lento ou quebrado no celular',
   produto: 'Quero transformar meu protótipo de IA em um produto real',
+  semSite: 'Ainda não tenho site',
+  siteAntigo: 'Tenho um site antigo e quero refazer ou corrigir',
   google: 'Quero que meu site apareça no Google',
   naoSei: 'Ainda não sei, quero uma avaliação técnica',
 } as const;
