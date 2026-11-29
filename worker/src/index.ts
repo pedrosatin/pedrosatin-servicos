@@ -782,7 +782,7 @@ class RateLimitTable extends Map<string, RateLimitRecord> {
 
 export const rateLimitCache = new RateLimitTable();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const RATE_LIMITS = { audit: 10, pagespeed: 30 } as const;
+const RATE_LIMITS = { audit: 10, pagespeed: 30, events: 30 } as const;
 export const RATE_LIMIT_MAX_ENTRIES = 5000;
 export const RATE_LIMIT_PREFIX_SLOTS = 32;
 type RateLimitBucket = keyof typeof RATE_LIMITS;
@@ -874,6 +874,17 @@ const countEvent = (env: Env, event: AggregateEvent, status: '' | 'ok' | 'error'
 const recordClick = async (request: Request, env: Env, headers: Record<string, string>): Promise<Response> => {
   const replyHeaders = { ...headers, 'cache-control': 'no-store' };
   if (request.method !== 'POST') return json({ error: 'Método não permitido' }, 405, replyHeaders);
+  const clientIp = request.headers.get('cf-connecting-ip');
+  if (!clientIp) return json({ error: 'Endereço do cliente não confirmado.' }, 403, replyHeaders);
+  const client = rateLimitClient(clientIp);
+  const prefix = rateLimitPrefix(client);
+  const retryAfter = consumeRateLimit('events', client, prefix, Date.now());
+  if (retryAfter !== null) {
+    return json({ error: 'Muitas requisições. Tente novamente mais tarde.', code: 'rate_limited' }, 429, {
+      ...replyHeaders,
+      'retry-after': retryAfter.toString(),
+    });
+  }
   let event: string;
   try {
     const body = await readBodyLimited(new Response(request.body), 64, 2000);

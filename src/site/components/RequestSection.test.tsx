@@ -152,3 +152,12 @@ test('clique do formulário não envia os dados preenchidos nem impede o WhatsAp
     method: 'POST', body: 'whatsapp_form_click', keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer',
   });
 });
+
+test('link genérico de WhatsApp na lateral não conta como clique do formulário', () => {
+  const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetch);
+  render(<Formulario />);
+  const sidebarLink = screen.getByRole('link', { name: /\+55/ });
+  fireEvent.click(sidebarLink);
+  expect(fetch).not.toHaveBeenCalled();
+});

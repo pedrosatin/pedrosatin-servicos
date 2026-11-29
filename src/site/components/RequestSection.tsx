@@ -171,7 +171,6 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
               <span>WhatsApp</span>
               <a
                 href={buildWhatsAppUrl('Olá Pedro, vim pela sua página de serviços.')}
-                onClick={() => countWhatsAppClick('whatsapp_form_click')}
                 target="_blank"
                 rel="noopener noreferrer"
               >

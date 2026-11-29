@@ -1116,10 +1116,19 @@ describe('subrequest budget', () => {
 
 
 describe('contagens agregadas', () => {
-  const click = (body: string, origin: string | null = 'https://servicos.pedrosatin.com', method = 'POST') =>
-    new Request('https://servicos-api.pedrosatin.com/events', {
-      method, headers: origin ? { origin } : {}, ...(method === 'POST' ? { body } : {}),
+  const click = (
+    body: string,
+    origin: string | null = 'https://servicos.pedrosatin.com',
+    method = 'POST',
+    ip: string | null = '203.0.113.40',
+  ) => {
+    const headers: Record<string, string> = {};
+    if (origin) headers.origin = origin;
+    if (ip) headers['cf-connecting-ip'] = ip;
+    return new Request('https://servicos-api.pedrosatin.com/events', {
+      method, headers, ...(method === 'POST' ? { body } : {}),
     });
+  };
 
   it.each(['whatsapp_result_click', 'whatsapp_form_click'])('grava somente o enum %s e o contador', async (event) => {
     const writeDataPoint = vi.fn();
@@ -1177,6 +1186,19 @@ describe('contagens agregadas', () => {
       [{ blobs: ['audit_started', ''], doubles: [1] }],
       [{ blobs: ['audit_completed', 'error'], doubles: [1] }],
     ]);
+  });
+
+  it('exige cf-connecting-ip e aplica limite de taxa em /events', async () => {
+    const writeDataPoint = vi.fn();
+    expect((await worker.fetch(click('whatsapp_form_click', undefined, 'POST', null), { ANALYTICS: { writeDataPoint } })).status).toBe(403);
+    expect(writeDataPoint).not.toHaveBeenCalled();
+    for (let i = 0; i < 30; i++) {
+      expect((await worker.fetch(click('whatsapp_form_click', undefined, 'POST', '203.0.113.41'), { ANALYTICS: { writeDataPoint } })).status).toBe(204);
+    }
+    const limited = await worker.fetch(click('whatsapp_form_click', undefined, 'POST', '203.0.113.41'), { ANALYTICS: { writeDataPoint } });
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toBeTruthy();
+    expect(writeDataPoint).toHaveBeenCalledTimes(30);
   });
 
   it('não conta requisição rejeitada e preserva auditoria quando escrita falha', async () => {

@@ -321,20 +321,24 @@ resultado de `/audit`. Não há URL auditada, IP, User-Agent, texto de formulár
 identificador de pessoa/sessão ou cookie nesse payload.
 
 `audit_started` conta requisições de `/audit` aceitas após método, origem,
-limite e parâmetro obrigatório. `audit_completed` conta sua resposta, inclusive
-cache e falhas. Isso mede a etapa do Worker, não o término de todas as fontes
-DNS e PageSpeed do navegador. `whatsapp_result_click` conta links que compartilham
-o resultado; `whatsapp_form_click` conta os links do formulário de orçamento.
-Links genéricos do cabeçalho e CTA só contam quando há resultado.
+limite e parâmetro obrigatório. `audit_completed` conta sua resposta no Worker,
+inclusive cache do isolate e falhas; repetições servidas pelo cache do navegador
+(`cache-control: public, max-age`) não chegam ao Worker. Isso mede a etapa do
+Worker, não o término de todas as fontes DNS e PageSpeed do navegador.
+`whatsapp_result_click` conta links que compartilham o resultado;
+`whatsapp_form_click` conta apenas o botão principal do formulário de orçamento.
+Links genéricos do cabeçalho e CTA só contam quando há resultado; links genéricos
+de contato (lateral e rodapé) não entram na contagem.
 
 O navegador envia apenas o enum em texto para `POST /events`, com `keepalive`,
-credenciais omitidas e sem referrer. A rota exige origem autorizada, limita o
-corpo a menos de 64 bytes e recusa valores adicionais. Os cliques seguem sem
+credenciais omitidas e sem referrer. A rota exige origem autorizada e
+`cf-connecting-ip`, aplica limite de 30 requisições por minuto por cliente, limita
+o corpo a menos de 64 bytes e recusa valores adicionais. Os cliques seguem sem
 esperar a rede. O envio é best-effort: bloqueadores, falhas de rede e navegação
 podem perder eventos. Origem/CORS não autentica clientes fora do navegador,
-então as contagens também podem incluir cliques repetidos ou forjados. Não
-representam visitantes únicos nem têm garantia de entrega. Ausência do binding
-ou exceção de `writeDataPoint` não muda a resposta da API.
+então as contagens continuam sujeitas a cliques repetidos ou forjados dentro do
+limite de taxa. Não representam visitantes únicos nem têm garantia de entrega.
+Ausência do binding ou exceção de `writeDataPoint` não muda a resposta da API.
 
 ### Plano e ativação
 
