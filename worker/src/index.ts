@@ -21,15 +21,15 @@ const USER_AGENT =
 const FETCH_TIMEOUT_MS = 12_000;
 const MAX_HTML_BYTES = 3_000_000;
 
-export const MAX_SUBREQUESTS_PER_AUDIT = 40;
+const MAX_SUBREQUESTS_PER_AUDIT = 40;
 
-export class AuditError extends Error {}
+class AuditError extends Error {}
 
-export class BlockedTargetError extends AuditError {}
+class BlockedTargetError extends AuditError {}
 
-export class OutOfScopeError extends AuditError {}
+class OutOfScopeError extends AuditError {}
 
-export class SubrequestLimitError extends AuditError {}
+class SubrequestLimitError extends AuditError {}
 
 export const allowedOrigins = (env: Env): string[] => {
   if (!env.ALLOWED_ORIGINS || env.ALLOWED_ORIGINS.trim() === '') return DEFAULT_ORIGINS;
@@ -173,7 +173,7 @@ export const resolveDoh = async (name: string, type: 'A' | 'AAAA'): Promise<stri
 
 type HostStatus = 'public' | 'blocked' | 'unresolved';
 
-export type DnsCache = Map<string, Promise<HostStatus>>;
+type DnsCache = Map<string, Promise<HostStatus>>;
 
 const classifyHost = async (host: string): Promise<HostStatus> => {
   if (isInternalName(host)) return 'blocked';
@@ -756,7 +756,7 @@ class RateLimitTable extends Map<string, RateLimitRecord> {
 
 export const rateLimitCache = new RateLimitTable();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-export const RATE_LIMITS = { audit: 10, pagespeed: 30 } as const;
+const RATE_LIMITS = { audit: 10, pagespeed: 30 } as const;
 export const RATE_LIMIT_MAX_ENTRIES = 5000;
 export const RATE_LIMIT_PREFIX_SLOTS = 32;
 type RateLimitBucket = keyof typeof RATE_LIMITS;

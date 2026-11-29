@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { expect, describe, test, vi, beforeEach } from 'vitest';
-import LandingPage from './LandingPage';
+import { LandingPage } from './LandingPage';
 import * as sources from '../lib/sources';
 import * as useAudit from '../lib/useAudit';
 import type { AuditResult, AuditStep, PageSpeedReport } from '../lib/types';

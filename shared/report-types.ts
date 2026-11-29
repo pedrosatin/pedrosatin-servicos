@@ -51,7 +51,7 @@ export interface RedirectHop {
   location: string | null;
 }
 
-export interface SecurityHeaders {
+interface SecurityHeaders {
   hsts: string | null;
   contentTypeOptions: string | null;
   frameOptions: string | null;

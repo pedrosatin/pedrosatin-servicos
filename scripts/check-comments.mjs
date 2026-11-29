@@ -10,7 +10,6 @@ const CONFIG_FILES = [
   'vite.config.ts',
   'vitest.config.ts',
   'vitest.setup.ts',
-  'worker/vitest.config.ts',
   'worker/wrangler.toml',
 ];
 const EXTS = new Set(['.ts', '.tsx', '.js', '.mjs', '.cjs', '.css']);
