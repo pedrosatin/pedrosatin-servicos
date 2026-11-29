@@ -17,49 +17,29 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # PRs e execuções fora da master: só qualidade, sem environment nem segredos
+  # de produção.
   quality:
     name: Lint, Types & Build
     runs-on: ubuntu-latest
+    if: ${{ !(github.ref == 'refs/heads/master' && github.event_name != 'pull_request') }}
     permissions:
       contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Lint, types, tests & build
+        uses: ./.github/actions/quality
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            worker/package-lock.json
+          audit-endpoint: ${{ secrets.VITE_AUDIT_ENDPOINT || vars.VITE_AUDIT_ENDPOINT || 'https://servicos-api.pedrosatin.com' }}
 
-      - name: Install root dependencies
-        run: npm ci
-
-      - name: Install worker dependencies
-        run: npm --prefix worker ci
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Type check
-        run: npm run typecheck
-
-      # Inclui os testes do Worker (worker/src/*.test.ts).
-      - name: Tests
-        run: npm test
-
-      - name: Build site & SSG prerender
-        run: npm run build
-        env:
-          VITE_AUDIT_ENDPOINT: ${{ secrets.VITE_AUDIT_ENDPOINT || vars.VITE_AUDIT_ENDPOINT || 'https://servicos-api.pedrosatin.com' }}
-
-  deploy:
-    name: Deploy to Cloudflare Pages & Worker
+  # Push e workflow_dispatch na master: qualidade e deploy no mesmo job, para
+  # instalar e buildar uma vez só. O deploy publica o mesmo dist que passou nos
+  # testes. Os segredos do environment entram só nos passos de deploy.
+  release:
+    name: Lint, Types, Build & Deploy
     runs-on: ubuntu-latest
-    needs: quality
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     permissions:
       contents: read
@@ -70,25 +50,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Lint, types, tests & build
+        uses: ./.github/actions/quality
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            worker/package-lock.json
-
-      - name: Install root dependencies
-        run: npm ci
-
-      - name: Install worker dependencies
-        run: npm --prefix worker ci
-
-      - name: Build site & SSG prerender
-        run: npm run build
-        env:
-          VITE_AUDIT_ENDPOINT: ${{ secrets.VITE_AUDIT_ENDPOINT || vars.VITE_AUDIT_ENDPOINT || 'https://servicos-api.pedrosatin.com' }}
+          audit-endpoint: ${{ secrets.VITE_AUDIT_ENDPOINT || vars.VITE_AUDIT_ENDPOINT || 'https://servicos-api.pedrosatin.com' }}
 
       # O Worker sobe antes do Pages: o front novo chama /pagespeed, que só
       # existe no Worker novo. O Worker novo continua compatível com o front antigo.

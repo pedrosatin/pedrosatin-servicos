@@ -1,0 +1,46 @@
+name: Qualidade
+description: Instala root e worker, roda lint, typecheck, testes e build do site.
+
+inputs:
+  audit-endpoint:
+    description: URL do Worker embutida no build (VITE_AUDIT_ENDPOINT).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: |
+          package-lock.json
+          worker/package-lock.json
+
+    - name: Install root dependencies
+      shell: bash
+      run: npm ci
+
+    - name: Install worker dependencies
+      shell: bash
+      run: npm --prefix worker ci
+
+    - name: Lint
+      shell: bash
+      run: npm run lint
+
+    - name: Type check
+      shell: bash
+      run: npm run typecheck
+
+    # Inclui os testes do Worker (worker/src/*.test.ts).
+    - name: Tests
+      shell: bash
+      run: npm test
+
+    - name: Build site & SSG prerender
+      shell: bash
+      run: npm run build
+      env:
+        VITE_AUDIT_ENDPOINT: ${{ inputs.audit-endpoint }}
