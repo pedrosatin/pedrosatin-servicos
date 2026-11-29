@@ -3,6 +3,8 @@ import wranglerToml from '../wrangler.toml?raw';
 import worker, {
   allowedHosts,
   allowedOrigins,
+  AUDIT_CACHE_TTL_MS,
+  auditCache,
   auditRobotsAndSitemap,
   checkHttpsUpgrade,
   createAuditDns,
@@ -56,6 +58,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 beforeEach(() => {
   rateLimitCache.clear();
   pageSpeedCache.clear();
+  auditCache.clear();
   pageSpeedUpstream.clear();
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -452,6 +455,100 @@ describe('audit handler', () => {
     expect((await worker.fetch(make('/audit', 'https://denied.example', 'one'), env)).status).toBe(403);
     expect((await worker.fetch(make('/unknown', 'https://allowed.example', 'two'), env)).status).toBe(404);
     expect((await worker.fetch(make('/audit', 'https://allowed.example', 'three'), env)).status).toBe(400);
+  });
+});
+
+describe('audit cache', () => {
+  const healthySite = (url: string) => {
+    if (url.endsWith('/robots.txt')) return new Response('User-agent: *');
+    if (url.endsWith('/sitemap.xml')) return new Response('<urlset><url><loc>x</loc></url></urlset>');
+    return new Response('<html><title>ok</title></html>', { headers: { 'content-type': 'text/html' } });
+  };
+  const auditFrom = (origin: string, ip: string, target = 'example.com') =>
+    new Request(`https://servicos-api.pedrosatin.com/audit?${new URLSearchParams({ url: target })}`, {
+      headers: { origin, 'cf-connecting-ip': ip },
+    });
+  const readReport = async (response: Response) =>
+    (await response.json()) as { ok: boolean; error?: string; input: string; checkedAt: string };
+
+  it('keeps the TTL within the public max-age of the response', () => {
+    expect(AUDIT_CACHE_TTL_MS).toBeGreaterThan(0);
+    expect(AUDIT_CACHE_TTL_MS).toBeLessThanOrEqual(120_000);
+  });
+
+  it('answers a repeated audit from the cache without new subrequests', async () => {
+    const mock = installFetch(healthySite);
+    const first = await worker.fetch(auditRequest('203.0.113.70'), {});
+    const calls = mock.mock.calls.length;
+    expect(calls).toBeGreaterThan(0);
+    const second = await worker.fetch(auditRequest('203.0.113.71'), {});
+    expect(mock.mock.calls.length).toBe(calls);
+    expect(second.status).toBe(200);
+    expect(second.headers.get('cache-control')).toBe('public, max-age=120');
+    expect(second.headers.get('strict-transport-security')).toBe('max-age=31536000; includeSubDomains');
+    expect(await readReport(second)).toEqual(await readReport(first));
+  });
+
+  it('answers a cache hit with the CORS headers and input of the current request', async () => {
+    const env = { ALLOWED_ORIGINS: 'https://a.example,https://b.example' };
+    const mock = installFetch(healthySite);
+    const first = await worker.fetch(auditFrom('https://a.example', '203.0.113.72'), env);
+    expect(first.headers.get('access-control-allow-origin')).toBe('https://a.example');
+    const calls = mock.mock.calls.length;
+    const second = await worker.fetch(auditFrom('https://b.example', '203.0.113.73', 'HTTPS://Example.com'), env);
+    expect(mock.mock.calls.length).toBe(calls);
+    expect(second.headers.get('access-control-allow-origin')).toBe('https://b.example');
+    expect(second.headers.get('vary')).toBe('origin');
+    const report = await readReport(second);
+    expect(report.ok).toBe(true);
+    expect(report.input).toBe('HTTPS://Example.com');
+  });
+
+  it('audits again after the TTL expires', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      const mock = installFetch(healthySite);
+      await worker.fetch(auditRequest('203.0.113.74'), {});
+      const calls = mock.mock.calls.length;
+      vi.setSystemTime(Date.parse('2026-01-01T00:00:00Z') + AUDIT_CACHE_TTL_MS - 1);
+      await worker.fetch(auditRequest('203.0.113.75'), {});
+      expect(mock.mock.calls.length).toBe(calls);
+      vi.setSystemTime(Date.parse('2026-01-01T00:00:00Z') + AUDIT_CACHE_TTL_MS);
+      const expired = await readReport(await worker.fetch(auditRequest('203.0.113.76'), {}));
+      expect(mock.mock.calls.length).toBe(calls * 2);
+      expect(expired.ok).toBe(true);
+      expect(expired.checkedAt).toBe(new Date(Date.parse('2026-01-01T00:00:00Z') + AUDIT_CACHE_TTL_MS).toISOString());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not cache failures, blocked targets, error statuses or partial reports', async () => {
+    const failures: [string, () => ReturnType<typeof installFetch>][] = [
+      ['exceção', () => installFetch(() => { throw new Error('boom'); })],
+      ['timeout', () => installFetch(() => { throw new DOMException('timeout', 'TimeoutError'); })],
+      ['SSRF', () => installFetch(healthySite, { 'example.com': [{ type: 1, data: '10.0.0.7' }] })],
+      ['laço', () => installFetch((url) => new Response(null, { status: 302, headers: { location: `${url}x` } }))],
+      ['503', () => installFetch((url) => (url.startsWith('https://example.com/') && !url.includes('.txt') && !url.includes('.xml')
+        ? new Response('down', { status: 503 })
+        : healthySite(url)))],
+      ['sitemap', () => installFetch((url) => {
+        if (url.endsWith('/sitemap.xml')) throw new Error('reset');
+        return healthySite(url);
+      })],
+    ];
+    let ip = 80;
+    for (const [name, install] of failures) {
+      auditCache.clear();
+      install();
+      const failed = await worker.fetch(auditRequest(`203.0.113.${ip++}`), {});
+      expect(failed.status, name).toBe(200);
+      const mock = installFetch(healthySite);
+      const report = await readReport(await worker.fetch(auditRequest(`203.0.113.${ip++}`), {}));
+      expect(report.ok, name).toBe(true);
+      expect(siteCalls(mock).length, name).toBeGreaterThan(0);
+    }
   });
 });
 
