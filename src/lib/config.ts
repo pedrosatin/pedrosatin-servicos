@@ -76,7 +76,7 @@ export const CASE_STUDIES: CaseStudy[] = [
     summary: 'Auditoria técnica em tempo real, sem scripts de terceiros bloqueantes e HTML pré-renderizado.',
     kind: 'proprio',
     evidence: {
-      text: 'Lighthouse mobile mediana 100, LCP 1,2 s (três runs em 29/11/2026)',
+      text: 'PageSpeed mobile 99, LCP 1,7 s (medição de 29/11/2026 pelo analisador desta página)',
       measuredAt: '2026-11-29',
     },
   },
@@ -87,7 +87,7 @@ export const CASE_STUDIES: CaseStudy[] = [
     summary: 'Site pessoal em Astro, HTML estático servido por CDN e indexado no Google.',
     kind: 'proprio',
     evidence: {
-      text: 'Lighthouse mobile mediana 93, LCP 1,9 s (três runs em 29/11/2026)',
+      text: 'PageSpeed mobile 94, LCP 2,7 s (medição de 29/11/2026 pelo analisador desta página)',
       measuredAt: '2026-11-29',
     },
   },
@@ -98,7 +98,7 @@ export const CASE_STUDIES: CaseStudy[] = [
     summary: 'Plataforma de bolões de futebol em Vite e Cloudflare com domínio próprio.',
     kind: 'proprio',
     evidence: {
-      text: 'Worker Cloudflare com D1 e crons que sincronizam jogos e placares (conferido no repositório em 29/11/2026)',
+      text: 'Jogos e placares atualizados sozinhos durante o dia (29/11/2026)',
       measuredAt: '2026-11-29',
     },
   },
@@ -109,7 +109,7 @@ export const CASE_STUDIES: CaseStudy[] = [
     summary: 'Site bilíngue de jogos diários e perguntas em Astro e Preact com domínio próprio.',
     kind: 'proprio',
     evidence: {
-      text: 'Jogos do dia gerados por cron a partir de Wikipedia e Wikidata (conferido no repositório em 29/11/2026)',
+      text: 'Desafios publicados todo dia a partir de Wikipedia e Wikidata (29/11/2026)',
       measuredAt: '2026-11-29',
     },
   },

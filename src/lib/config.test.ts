@@ -21,6 +21,8 @@ describe('CASE_STUDIES', () => {
       expect(study.kind === 'cliente' || study.kind === 'proprio').toBe(true);
       expect(study.evidence.text.trim().length).toBeGreaterThan(0);
       expect(study.evidence.measuredAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      const [year, month, day] = study.evidence.measuredAt.split('-');
+      expect(study.evidence.text).toContain(`${day}/${month}/${year}`);
     }
   });
 

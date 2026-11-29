@@ -72,7 +72,7 @@ O trabalho abrange principalmente TypeScript e o ecossistema web moderno: React,
 - [trincaconstrutora.com.br](https://trincaconstrutora.com.br): Landing page de construtora em Maringá-PR, com simulador de financiamento Caixa (Minha Casa Minha Vida e SBPE) e HTML pré-renderizado. PageSpeed mobile 98 e LCP 1,4 s (medição de 29/11/2026 pelo analisador de servicos.pedrosatin.com).
 
 ### Projetos próprios
-- [servicos.pedrosatin.com](https://servicos.pedrosatin.com): Landing page com auditoria técnica em tempo real, sem scripts de terceiros bloqueantes e HTML pré-renderizado. Lighthouse mobile mediana 100 e LCP 1,2 s (três runs em 29/11/2026).
-- [pedrosatin.com](https://pedrosatin.com): Portfólio de engenharia em Astro, HTML estático servido por CDN e indexado no Google e Bing. Lighthouse mobile mediana 93 e LCP 1,9 s (três runs em 29/11/2026).
-- [palpitae.com.br](https://palpitae.com.br): Plataforma web de bolões de futebol em Vite e Cloudflare, com D1 e crons que sincronizam jogos e placares.
-- [kpopquiz.online](https://kpopquiz.online): site bilíngue de jogos diários e perguntas em Astro e Preact, com cron alimentado por Wikipedia e Wikidata.
+- [servicos.pedrosatin.com](https://servicos.pedrosatin.com): Landing page com auditoria técnica em tempo real, sem scripts de terceiros bloqueantes e HTML pré-renderizado. PageSpeed mobile 99 e LCP 1,7 s (medição de 29/11/2026 pelo analisador de servicos.pedrosatin.com).
+- [pedrosatin.com](https://pedrosatin.com): Portfólio de engenharia em Astro, HTML estático servido por CDN e indexado no Google e Bing. PageSpeed mobile 94 e LCP 2,7 s (medição de 29/11/2026 pelo analisador de servicos.pedrosatin.com).
+- [palpitae.com.br](https://palpitae.com.br): Plataforma web de bolões de futebol em Vite e Cloudflare, com jogos e placares atualizados sozinhos durante o dia.
+- [kpopquiz.online](https://kpopquiz.online): site bilíngue de jogos diários e perguntas em Astro e Preact, com desafios publicados todo dia a partir de Wikipedia e Wikidata.

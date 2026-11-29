@@ -30,10 +30,10 @@ Pedro Satin é engenheiro de software e professor universitário no Paraná, Bra
 - [trincaconstrutora.com.br](https://trincaconstrutora.com.br): Landing page de construtora em Maringá-PR, com simulador de financiamento Caixa (Minha Casa Minha Vida e SBPE) e HTML pré-renderizado. PageSpeed mobile 98 e LCP 1,4 s (medição de 29/11/2026 pelo analisador de servicos.pedrosatin.com).
 
 ### Projetos próprios
-- [servicos.pedrosatin.com](https://servicos.pedrosatin.com): Landing page com auditoria em tempo real e HTML pré-renderizado. Lighthouse mobile mediana 100 e LCP 1,2 s (três runs em 29/11/2026).
-- [pedrosatin.com](https://pedrosatin.com): Portfólio de engenharia em Astro, leve e indexado. Lighthouse mobile mediana 93 e LCP 1,9 s (três runs em 29/11/2026).
-- [palpitae.com.br](https://palpitae.com.br): Plataforma web de bolões de futebol em Vite e Cloudflare, com D1 e crons de placares.
-- [kpopquiz.online](https://kpopquiz.online): site bilíngue de jogos diários e desafios de perguntas sobre música pop coreana, com cron alimentado por Wikipedia e Wikidata.
+- [servicos.pedrosatin.com](https://servicos.pedrosatin.com): Landing page com auditoria em tempo real e HTML pré-renderizado. PageSpeed mobile 99 e LCP 1,7 s (medição de 29/11/2026 pelo analisador de servicos.pedrosatin.com).
+- [pedrosatin.com](https://pedrosatin.com): Portfólio de engenharia em Astro, leve e indexado. PageSpeed mobile 94 e LCP 2,7 s (medição de 29/11/2026 pelo analisador de servicos.pedrosatin.com).
+- [palpitae.com.br](https://palpitae.com.br): Plataforma web de bolões de futebol em Vite e Cloudflare, com jogos e placares atualizados sozinhos durante o dia.
+- [kpopquiz.online](https://kpopquiz.online): site bilíngue de jogos diários e desafios de perguntas sobre música pop coreana, com desafios publicados todo dia a partir de Wikipedia e Wikidata.
 
 ## Links complementares
 - Detalhamento completo e FAQ: [servicos.pedrosatin.com/llms-full.txt](https://servicos.pedrosatin.com/llms-full.txt)

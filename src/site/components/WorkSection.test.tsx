@@ -81,10 +81,14 @@ describe('WorkSection', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Lighthouse mobile mediana 100, LCP 1,2 s (três runs em 29/11/2026)'),
+      screen.getByText(
+        'PageSpeed mobile 99, LCP 1,7 s (medição de 29/11/2026 pelo analisador desta página)',
+      ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Lighthouse mobile mediana 93, LCP 1,9 s (três runs em 29/11/2026)'),
+      screen.getByText(
+        'PageSpeed mobile 94, LCP 2,7 s (medição de 29/11/2026 pelo analisador desta página)',
+      ),
     ).toBeInTheDocument();
 
     for (const study of CASE_STUDIES) {
