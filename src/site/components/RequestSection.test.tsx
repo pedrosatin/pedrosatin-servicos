@@ -5,14 +5,10 @@ import type { Briefing } from '../../lib/message';
 import { FAQ_ITEMS } from '../../lib/faq';
 import {
   ETAPAS_DEPOIS,
-  PRAZO_CORRECAO_PONTUAL,
   PRAZO_DEPLOY,
-  PRAZO_LANDING,
   PRAZO_RESPOSTA,
-  PRAZO_SITE_INSTITUCIONAL,
   TEXTO_NOTA_FORMULARIO,
   TEXTO_PRAZO_LEVANTAMENTO,
-  TEXTO_PRAZOS_TIPICOS,
 } from '../../lib/prazos';
 import { NEEDS } from '../../lib/services';
 import { RequestSection } from './RequestSection';
@@ -135,10 +131,6 @@ describe('RequestSection: o que acontece depois', () => {
     expect(TEXTO_PRAZO_LEVANTAMENTO).toContain(PRAZO_RESPOSTA);
     expect(screen.getByText(TEXTO_PRAZO_LEVANTAMENTO)).toBeInTheDocument();
     expect(textoFaq).toContain(PRAZO_RESPOSTA);
-    expect(textoFaq).toContain(TEXTO_PRAZOS_TIPICOS);
-    expect(textoFaq).toContain(PRAZO_LANDING);
-    expect(textoFaq).toContain(PRAZO_SITE_INSTITUCIONAL);
-    expect(textoFaq).toContain(PRAZO_CORRECAO_PONTUAL);
     expect(textoFaq).toContain(PRAZO_DEPLOY);
     expect(itens[2]!).toHaveTextContent(PRAZO_DEPLOY);
   });

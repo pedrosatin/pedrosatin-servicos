@@ -8,13 +8,6 @@ export const TEXTO_PRAZO_LEVANTAMENTO =
 
 export const PRAZO_DEPLOY = '1 a 3 dias úteis';
 
-export const PRAZO_LANDING = '5 a 10 dias úteis';
-export const PRAZO_SITE_INSTITUCIONAL = '2 a 4 semanas';
-export const PRAZO_CORRECAO_PONTUAL = '1 a 3 dias úteis';
-
-export const TEXTO_PRAZOS_TIPICOS =
-  `Landing page (página única) costuma levar de ${PRAZO_LANDING}. Site institucional, de ${PRAZO_SITE_INSTITUCIONAL}. Correção pontual, de ${PRAZO_CORRECAO_PONTUAL}.`;
-
 export interface EtapaDepois {
   etapa: string;
   prazo: string;

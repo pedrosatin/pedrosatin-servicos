@@ -1,5 +1,4 @@
 import React from 'react';
-import { TEXTO_PRAZOS_TIPICOS } from '../../lib/prazos';
 import { RotuloDaSecao } from './RotuloDaSecao';
 
 export const TermsSection: React.FC = () => (
@@ -30,12 +29,6 @@ export const TermsSection: React.FC = () => (
           <h3>Atendimento direto</h3>
           <p>
             Contato direto comigo pelo WhatsApp durante todo o projeto.
-          </p>
-        </article>
-        <article>
-          <h3>Prazo típico por tipo</h3>
-          <p>
-            {TEXTO_PRAZOS_TIPICOS} O prazo fechado sai no orçamento.
           </p>
         </article>
       </div>
