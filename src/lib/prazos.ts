@@ -1,3 +1,11 @@
+export const PRAZO_RESPOSTA = 'até 1 dia útil';
+
+export const TEXTO_NOTA_FORMULARIO =
+  `Respondo em ${PRAZO_RESPOSTA}. O levantamento não tem custo.`;
+
+export const TEXTO_PRAZO_LEVANTAMENTO =
+  `resposta em ${PRAZO_RESPOSTA}, sem custo`;
+
 export const PRAZO_DEPLOY = '1 a 3 dias úteis';
 
 export interface EtapaDepois {
@@ -9,7 +17,7 @@ export interface EtapaDepois {
 export const ETAPAS_DEPOIS: EtapaDepois[] = [
   {
     etapa: 'Levantamento',
-    prazo: 'resposta em horário comercial, sem custo',
+    prazo: TEXTO_PRAZO_LEVANTAMENTO,
     voceFaz: 'manda o link ou descreve o projeto',
   },
   {
