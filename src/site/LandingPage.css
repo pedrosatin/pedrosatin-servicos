@@ -139,6 +139,12 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .lp-pulse {
+    animation: none;
+  }
+}
+
 .lp-header {
   position: sticky;
   top: 0;
@@ -817,6 +823,12 @@
   50% {
     opacity: 1;
     transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-device-loading span {
+    animation: none;
   }
 }
 

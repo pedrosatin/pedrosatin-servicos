@@ -122,8 +122,12 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
                 value={input}
                 onChange={(event) => onInputChange(event.target.value)}
                 placeholder="seusite.com.br"
+                inputMode="url"
+                autoCapitalize="off"
+                autoCorrect="off"
                 spellCheck={false}
                 autoComplete="off"
+                enterKeyHint="go"
                 disabled={phase === 'running'}
                 aria-label="Endereço do site a analisar"
               />

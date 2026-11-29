@@ -2,6 +2,7 @@ import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { countBySeverity, groupByArea } from '../lib/achados';
 import { isValidDomain, normalizeDomain } from '../lib/dominio';
+import { comportamentoDaRolagem } from '../lib/rolagem';
 import type { PageSpeedReport } from '../lib/types';
 import { useAudit } from '../lib/useAudit';
 import { preloadSecoesDaAnalise } from './deferredSections';
@@ -18,7 +19,7 @@ const medirComputador = (domain: string): Promise<PageSpeedReport> | null => {
 };
 
 const rolarAteAnalise = (): void => {
-  document.getElementById('analise')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.getElementById('analise')?.scrollIntoView({ behavior: comportamentoDaRolagem(), block: 'start' });
 };
 
 const focarCampo = (campo: HTMLInputElement | null): void => {
