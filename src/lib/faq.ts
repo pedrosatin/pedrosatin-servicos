@@ -57,7 +57,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     q: 'Em quanto tempo o projeto fica pronto?',
     a: [
-      `Respondo em ${PRAZO_RESPOSTA}. ${TEXTO_PRAZOS_TIPICOS} Publicação com domínio próprio e deploy: ${PRAZO_DEPLOY}. O prazo exato sai no orçamento antes do início.`,
+      `${TEXTO_PRAZOS_TIPICOS} Publicação com domínio próprio e deploy: ${PRAZO_DEPLOY}. Integrações de banco de dados e pagamentos costumam levar poucos dias. O prazo fechado sai no orçamento antes do início, e o primeiro retorno sai em ${PRAZO_RESPOSTA}.`,
     ],
   },
   {

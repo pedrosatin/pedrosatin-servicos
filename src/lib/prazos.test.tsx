@@ -13,9 +13,10 @@ import {
   TEXTO_PRAZOS_TIPICOS,
 } from './prazos';
 import { TermsSection } from '../site/components/TermsSection';
+import { RequestSection } from '../site/components/RequestSection';
 
 describe('prazos', () => {
-  test('nenhuma string exportada promete horário comercial', () => {
+  test('nenhum texto de prazo na landing promete horário comercial', () => {
     const textos = [
       PRAZO_RESPOSTA,
       TEXTO_NOTA_FORMULARIO,
@@ -26,10 +27,22 @@ describe('prazos', () => {
       PRAZO_CORRECAO_PONTUAL,
       TEXTO_PRAZOS_TIPICOS,
       ...ETAPAS_DEPOIS.flatMap((etapa) => [etapa.etapa, etapa.prazo, etapa.voceFaz]),
+      ...FAQ_ITEMS.flatMap((item) => [item.q, ...item.a]),
     ].join('\n');
 
     expect(textos.toLowerCase()).not.toContain('horário comercial');
-    expect(textos.toLowerCase()).not.toContain('resposta rápida em horário comercial');
+
+    const { container } = render(
+      <>
+        <TermsSection />
+        <RequestSection
+          briefing={{ name: '', activity: '', need: '', currentSite: '', notes: '' }}
+          onChange={() => {}}
+          result={null}
+        />
+      </>,
+    );
+    expect((container.textContent ?? '').toLowerCase()).not.toContain('horário comercial');
   });
 
   test('formulário, etapas, FAQ e condições leem a mesma fonte nos trechos compartilhados', () => {

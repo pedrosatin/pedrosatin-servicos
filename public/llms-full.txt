@@ -60,7 +60,7 @@ Não, e promessas desse tipo devem ser evitadas. O posicionamento na busca depen
 Sim. Se a aplicação estiver disponível em qualquer endereço público (inclusive links de teste da Vercel, Lovable ou Bolt), a ferramenta no topo da página mede a velocidade de carregamento em aparelho móvel real via PageSpeed do Google e inspeciona o HTML retornado.
 
 ### Em quanto tempo o projeto fica pronto?
-Depende do escopo definido. Publicações com apontamento de domínio próprio e deploy levam de 1 a 3 dias úteis. Correções de bugs ou integrações de banco de dados e pagamentos em MVPs costumam levar de poucos dias a uma semana. O prazo exato é informado junto com o orçamento antes do início do trabalho.
+Depende do escopo definido. Landing page (página única) costuma levar de 5 a 10 dias úteis; site institucional, de 2 a 4 semanas; correção pontual, de 1 a 3 dias úteis. Publicações com apontamento de domínio próprio e deploy levam de 1 a 3 dias úteis. Integrações de banco de dados e pagamentos em MVPs costumam levar poucos dias. O prazo fechado é informado junto com o orçamento antes do início do trabalho, e o primeiro retorno sai em até 1 dia útil.
 
 ### Com que tipos de tecnologias você trabalha?
 O trabalho abrange principalmente TypeScript e o ecossistema web moderno: React, Next.js, Vite e Node.js no desenvolvimento; Supabase, Firebase e PostgreSQL para persistência; Vercel, Cloudflare, VPS e AWS para infraestrutura e deploy; Stripe, Asaas e Mercado Pago para pagamentos.
