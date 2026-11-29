@@ -24,6 +24,13 @@ describe('SiteHeader', () => {
     vi.restoreAllMocks();
   });
 
+  test('a barra de status diz em linguagem comum que a análise é gratuita', () => {
+    const { container } = render(<SiteHeader result={null} domain="" />);
+
+    expect(container.querySelector('.lp-statusbar')).toHaveTextContent('análise de site grátis');
+    expect(container.querySelector('.lp-statusbar')).not.toHaveTextContent('operante');
+  });
+
   test('alterna aria-expanded e controla o painel pelo mesmo id em aria-controls', () => {
     const { container } = render(<SiteHeader result={null} domain="" />);
     const botao = obterBotaoMenu();

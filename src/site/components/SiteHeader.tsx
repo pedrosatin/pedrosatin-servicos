@@ -24,7 +24,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ result, domain }) => {
         <div className="lp-wrap lp-statusbar-inner">
           <span className="lp-statusbar-item">
             <span className="lp-pulse" aria-hidden="true" />
-            analisador operante
+            análise de site grátis
           </span>
           <span className="lp-statusbar-sep">/</span>
           <span className="lp-statusbar-item">atendimento remoto, sob demanda</span>

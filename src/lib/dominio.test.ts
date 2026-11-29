@@ -4,6 +4,7 @@ import {
   isValidDomain,
   getApexDomain,
   googleIndexUrl,
+  avisoDeRedeSocial,
 } from './dominio';
 
 describe('dominio', () => {
@@ -88,4 +89,44 @@ describe('dominio', () => {
       expect(googleIndexUrl('example.com')).toBe('https://www.google.com/search?q=site%3Aexample.com');
     });
   });
+
+  describe('avisoDeRedeSocial', () => {
+    it.each([
+      'instagram.com/padariadobairro',
+      'https://www.instagram.com/padariadobairro/',
+      'http://instagram.com/padariadobairro?igsh=abc',
+      'INSTAGRAM.COM/PadariaDoBairro',
+      'instagr.am/padariadobairro',
+      'm.instagram.com/padariadobairro',
+    ])('reconhece %s como perfil do Instagram', (endereco) => {
+      expect(avisoDeRedeSocial(endereco)).toBe(
+        'Esse endereço é de um perfil do Instagram. A análise funciona com site próprio, como suaempresa.com.br, e não com perfil de rede social.',
+      );
+    });
+
+    it.each([
+      ['facebook.com/padariadobairro', 'Facebook'],
+      ['fb.com/padariadobairro', 'Facebook'],
+      ['https://www.tiktok.com/@padariadobairro', 'TikTok'],
+    ])('reconhece %s como perfil do %s', (endereco, rede) => {
+      expect(avisoDeRedeSocial(endereco)).toMatch(`perfil do ${rede}.`);
+    });
+
+    it('trata @conta como perfil de rede social', () => {
+      expect(avisoDeRedeSocial(' @padaria.do_bairro ')).toMatch(
+        /^Esse endereço é de um perfil de rede social\./,
+      );
+    });
+
+    it.each([
+      'padariadobairro.com.br',
+      'https://instagramfotos.com.br',
+      'meuinstagram.com',
+      'exemplo.com/instagram.com',
+      'contato@padaria.com.br',
+    ])('não confunde %s com perfil de rede social', (endereco) => {
+      expect(avisoDeRedeSocial(endereco)).toBeNull();
+    });
+  });
 });
+

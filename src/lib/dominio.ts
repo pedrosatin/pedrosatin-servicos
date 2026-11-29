@@ -12,6 +12,31 @@ export const isValidDomain = (domain: string): boolean =>
   /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(domain) &&
   domain.includes('.');
 
+const REDES_SOCIAIS: Record<string, string> = {
+  'instagram.com': 'Instagram',
+  'instagr.am': 'Instagram',
+  'facebook.com': 'Facebook',
+  'fb.com': 'Facebook',
+  'tiktok.com': 'TikTok',
+};
+
+const perfilDeRedeSocial = (input: string): string | null => {
+  const texto = input.trim();
+  if (/^@[a-z0-9._]+$/i.test(texto)) return 'um perfil de rede social';
+  const host = normalizeDomain(texto);
+  const rede = Object.entries(REDES_SOCIAIS).find(
+    ([dominio]) => host === dominio || host.endsWith(`.${dominio}`),
+  )?.[1];
+  return rede ? `um perfil do ${rede}` : null;
+};
+
+export const avisoDeRedeSocial = (input: string): string | null => {
+  const perfil = perfilDeRedeSocial(input);
+  return perfil
+    ? `Esse endereço é de ${perfil}. A análise funciona com site próprio, como suaempresa.com.br, e não com perfil de rede social.`
+    : null;
+};
+
 export const getApexDomain = (domain: string): string => {
   const parts = domain.toLowerCase().split('.');
   if (parts.length <= 2) return domain;

@@ -27,6 +27,7 @@ export const LandingPage: React.FC = () => {
     steps,
     result,
     error,
+    avisoRedeSocial,
     domain,
     input,
     setInput,
@@ -64,6 +65,7 @@ export const LandingPage: React.FC = () => {
             steps={steps}
             result={result}
             error={error}
+            avisoRedeSocial={avisoRedeSocial}
             domain={domain}
             input={input}
             onInputChange={setInput}

@@ -68,4 +68,32 @@ describe('ServicesSection', () => {
     ]);
     SERVICES.forEach((service) => expect(NEED_OPTIONS).toContain(service.need));
   });
+
+  test('os títulos dos cards usam linguagem comum', () => {
+    render(<ServicesSection onQueroResolver={vi.fn()} />);
+
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'Colocar seu site no ar com endereço próprio',
+      'Consertar o que quebrou',
+      'Guardar dados e ter login de usuários',
+      'Receber pagamentos por Pix e cartão',
+      'Site rápido no celular',
+      'Aparecer no Google',
+    ]);
+  });
+
+  test.each([
+    [0, ['Deploy', 'DNS', 'SSL']],
+    [1, ['TypeScript', 'React']],
+    [2, ['PostgreSQL', 'Supabase']],
+    [3, ['Stripe', 'Mercado Pago', 'webhooks']],
+    [4, ['Core Web Vitals']],
+    [5, ['SEO técnico', 'Sitemap', 'Open Graph']],
+  ] as Array<[number, string[]]>)('o corpo do card %i mantém o detalhe técnico', (indice, termos) => {
+    const { container } = render(<ServicesSection onQueroResolver={vi.fn()} />);
+
+    const corpo = container.querySelectorAll('article p')[indice]?.textContent ?? '';
+    termos.forEach((termo) => expect(corpo).toContain(termo));
+  });
 });
+

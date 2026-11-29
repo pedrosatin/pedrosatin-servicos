@@ -8,6 +8,17 @@ describe('audit', () => {
     vi.restoreAllMocks();
   });
 
+  it('recusa perfil do Instagram antes de consultar qualquer fonte', async () => {
+    const dns = vi.spyOn(sources, 'fetchDns');
+    const pageSpeed = vi.spyOn(sources, 'fetchPageSpeed');
+
+    await expect(runAudit('https://www.instagram.com/padariadobairro')).rejects.toThrow(
+      'Esse endereço é de um perfil do Instagram. A análise funciona com site próprio, como suaempresa.com.br, e não com perfil de rede social.',
+    );
+    expect(dns).not.toHaveBeenCalled();
+    expect(pageSpeed).not.toHaveBeenCalled();
+  });
+
   const mockResolvedValues = () => {
     const mockRegistration: DomainRegistration = {
       found: false,

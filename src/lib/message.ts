@@ -27,6 +27,11 @@ export const auditWhatsAppUrl = (result: AuditResult | null, domain?: string): s
   return buildWhatsAppUrl(lines.join('\n'));
 };
 
+export const semSiteWhatsAppUrl = (): string =>
+  buildWhatsAppUrl(
+    'Olá Pedro, vim pela sua página de serviços. Ainda não tenho site, só perfil em rede social, e quero conversar sobre criar um.',
+  );
+
 export interface Briefing {
   name: string;
   activity: string;
