@@ -116,7 +116,7 @@ export const buildStructuredData = (): string =>
       {
         '@type': 'ItemList',
         '@id': `${SITE_URL}/#trabalhos`,
-        name: 'Sites que eu fiz',
+        name: 'Clientes e projetos próprios',
         itemListElement: buildCaseStudiesList(),
       },
     ],

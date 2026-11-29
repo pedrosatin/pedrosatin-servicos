@@ -23,49 +23,95 @@ export const PROFILE = {
 export const AUDIT_ENDPOINT: string =
   import.meta.env.VITE_AUDIT_ENDPOINT ?? 'http://localhost:8787';
 
+export type CaseStudyKind = 'cliente' | 'proprio';
+
+export interface CaseStudyEvidence {
+  text: string;
+  measuredAt: string;
+}
+
 export interface CaseStudy {
   domain: string;
   name: string;
   segment: string;
   summary: string;
+  kind: CaseStudyKind;
+  evidence: CaseStudyEvidence;
 }
 
+export const CASE_STUDY_GROUPS = [
+  { kind: 'cliente' as const, label: 'Clientes' },
+  { kind: 'proprio' as const, label: 'Projetos próprios' },
+];
+
 export const CASE_STUDIES: CaseStudy[] = [
+  {
+    domain: 'silvasatin.adv.br',
+    name: 'Silva Satin Advocacia',
+    segment: 'Site institucional',
+    summary:
+      'Site institucional com domínio .adv.br próprio, HTML estático e mapa do Google só sob demanda.',
+    kind: 'cliente',
+    evidence: {
+      text: 'PageSpeed mobile 100, LCP 0,8 s (medição de 29/11/2026 pelo analisador desta página)',
+      measuredAt: '2026-11-29',
+    },
+  },
+  {
+    domain: 'trincaconstrutora.com.br',
+    name: 'Trinca Engenharia',
+    segment: 'Landing page de construtora',
+    summary:
+      'Construtora de Maringá com simulador de financiamento Caixa (MCMV e SBPE) e página pré-renderizada.',
+    kind: 'cliente',
+    evidence: {
+      text: 'PageSpeed mobile 98, LCP 1,4 s (medição de 29/11/2026 pelo analisador desta página)',
+      measuredAt: '2026-11-29',
+    },
+  },
   {
     domain: 'servicos.pedrosatin.com',
     name: 'Pedro Satin: Serviços',
     segment: 'Esta própria página',
-    summary: 'Auditoria técnica em tempo real, sem scripts bloqueantes e 100 de performance no Google.',
+    summary: 'Auditoria técnica em tempo real, sem scripts de terceiros bloqueantes e HTML pré-renderizado.',
+    kind: 'proprio',
+    evidence: {
+      text: 'Lighthouse mobile mediana 100, LCP 1,2 s (três runs em 29/11/2026)',
+      measuredAt: '2026-11-29',
+    },
   },
   {
     domain: 'pedrosatin.com',
     name: 'Pedro Satin',
     segment: 'Portfólio de engenharia',
     summary: 'Site pessoal em Astro, HTML estático servido por CDN e indexado no Google.',
-  },
-  {
-    domain: 'silvasatin.adv.br',
-    name: 'Silva Satin Advocacia',
-    segment: 'Site institucional',
-    summary: 'Site institucional com domínio .adv.br próprio, 100% responsivo e indexado na busca.',
-  },
-  {
-    domain: 'trincaconstrutora.com.br',
-    name: 'Trinca Engenharia',
-    segment: 'Landing page de construtora',
-    summary: 'Construtora de Maringá com simulador de financiamento Caixa (MCMV e SBPE) e página pré-renderizada.',
+    kind: 'proprio',
+    evidence: {
+      text: 'Lighthouse mobile mediana 93, LCP 1,9 s (três runs em 29/11/2026)',
+      measuredAt: '2026-11-29',
+    },
   },
   {
     domain: 'palpitae.com.br',
     name: 'Palpitae',
     segment: 'Aplicação web',
     summary: 'Plataforma de bolões de futebol em Vite e Cloudflare com domínio próprio.',
+    kind: 'proprio',
+    evidence: {
+      text: 'Worker Cloudflare com D1 e crons que sincronizam jogos e placares (conferido no repositório em 29/11/2026)',
+      measuredAt: '2026-11-29',
+    },
   },
   {
     domain: 'kpopquiz.online',
     name: 'K-pop Quiz',
     segment: 'Jogos web',
     summary: 'Site bilíngue de jogos diários e perguntas em Astro e Preact com domínio próprio.',
+    kind: 'proprio',
+    evidence: {
+      text: 'Jogos do dia gerados por cron a partir de Wikipedia e Wikidata (conferido no repositório em 29/11/2026)',
+      measuredAt: '2026-11-29',
+    },
   },
 ];
 

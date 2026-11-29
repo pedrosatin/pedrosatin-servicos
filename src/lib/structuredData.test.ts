@@ -11,8 +11,10 @@ vi.mock('./config', async (importOriginal) => {
         name: 'Test <script>alert(1)</script>',
         segment: 'Test',
         summary: 'Test summary',
-      }
-    ]
+        kind: 'proprio',
+        evidence: { text: 'Fato de teste em 29/11/2026', measuredAt: '2026-11-29' },
+      },
+    ],
   };
 });
 
