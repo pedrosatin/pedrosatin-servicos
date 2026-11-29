@@ -5,6 +5,7 @@ import {
   getApexDomain,
   googleIndexUrl,
   avisoDeRedeSocial,
+  decidirSiteParam,
 } from './dominio';
 
 describe('dominio', () => {
@@ -126,6 +127,44 @@ describe('dominio', () => {
       'contato@padaria.com.br',
     ])('não confunde %s com perfil de rede social', (endereco) => {
       expect(avisoDeRedeSocial(endereco)).toBeNull();
+    });
+  });
+
+  describe('decidirSiteParam', () => {
+    it.each([null, undefined, '', '   '])('trata %j como ausente', (site) => {
+      expect(decidirSiteParam(site)).toEqual({ tipo: 'ausente' });
+    });
+
+    it('normaliza domínio válido para análise', () => {
+      expect(decidirSiteParam('  HTTPS://WWW.Padaria.com.br/cardapio  ')).toEqual({
+        tipo: 'analisar',
+        dominio: 'padaria.com.br',
+      });
+    });
+
+    it.each(['nao-e-dominio', 'localhost', '...', 'exemplo'])(
+      'rejeita domínio inválido %s sem liberar análise',
+      (site) => {
+        const decisao = decidirSiteParam(site);
+        expect(decisao.tipo).toBe('invalido');
+        if (decisao.tipo === 'invalido') {
+          expect(decisao.entrada.length).toBeGreaterThan(0);
+        }
+      },
+    );
+
+    it.each([
+      'instagram.com/padaria',
+      'https://www.facebook.com/padaria',
+      'tiktok.com/@padaria',
+      '@padaria',
+    ])('bloqueia rede social %s', (site) => {
+      const decisao = decidirSiteParam(site);
+      expect(decisao.tipo).toBe('rede-social');
+      if (decisao.tipo === 'rede-social') {
+        expect(decisao.aviso).toMatch(/^Esse endereço é de um perfil/);
+        expect(decisao.entrada).toBe(site);
+      }
     });
   });
 });

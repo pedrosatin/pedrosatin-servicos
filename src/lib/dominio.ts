@@ -37,6 +37,25 @@ export const avisoDeRedeSocial = (input: string): string | null => {
     : null;
 };
 
+export type DecisaoSiteParam =
+  | { tipo: 'ausente' }
+  | { tipo: 'rede-social'; entrada: string; aviso: string }
+  | { tipo: 'invalido'; entrada: string }
+  | { tipo: 'analisar'; dominio: string };
+
+export const decidirSiteParam = (site: string | null | undefined): DecisaoSiteParam => {
+  if (site == null || !site.trim()) return { tipo: 'ausente' };
+
+  const bruto = site.trim();
+  const aviso = avisoDeRedeSocial(bruto);
+  if (aviso) return { tipo: 'rede-social', entrada: bruto, aviso };
+
+  const dominio = normalizeDomain(bruto);
+  if (!isValidDomain(dominio)) return { tipo: 'invalido', entrada: dominio || bruto };
+
+  return { tipo: 'analisar', dominio };
+};
+
 export const getApexDomain = (domain: string): string => {
   const parts = domain.toLowerCase().split('.');
   if (parts.length <= 2) return domain;

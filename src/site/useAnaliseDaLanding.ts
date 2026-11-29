@@ -1,7 +1,12 @@
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { countBySeverity, groupByArea } from '../lib/achados';
-import { avisoDeRedeSocial, isValidDomain, normalizeDomain } from '../lib/dominio';
+import {
+  avisoDeRedeSocial,
+  decidirSiteParam,
+  isValidDomain,
+  normalizeDomain,
+} from '../lib/dominio';
 import { comportamentoDaRolagem } from '../lib/rolagem';
 import type { PageSpeedReport } from '../lib/types';
 import { useAudit } from '../lib/useAudit';
@@ -116,6 +121,36 @@ export const useAnaliseDaLanding = () => {
     queuedPresetRef.current = null;
     void runRef.current(target);
   }, [phase]);
+
+  useEffect(() => {
+    const bruto = new URLSearchParams(window.location.search).get('site');
+    const decisao = decidirSiteParam(bruto);
+
+    if (decisao.tipo === 'ausente') return;
+
+    if (decisao.tipo === 'rede-social') {
+      setInput(decisao.entrada);
+      setAvisoRedeSocial(decisao.aviso);
+      return;
+    }
+
+    if (decisao.tipo === 'invalido') {
+      setInput(decisao.entrada);
+      return;
+    }
+
+    setInput(decisao.dominio);
+
+    let cancelado = false;
+    const id = window.setTimeout(() => {
+      if (!cancelado) void runRef.current(decisao.dominio);
+    }, 0);
+
+    return () => {
+      cancelado = true;
+      window.clearTimeout(id);
+    };
+  }, []);
 
   return {
     phase,

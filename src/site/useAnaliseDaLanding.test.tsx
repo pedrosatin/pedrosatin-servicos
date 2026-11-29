@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, StrictMode } from 'react';
 import type React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -7,6 +7,10 @@ import * as useAudit from '../lib/useAudit';
 import type { AuditPhase } from '../lib/useAudit';
 import type { AuditResult, Finding, PageSpeedReport } from '../lib/types';
 import { useAnaliseDaLanding } from './useAnaliseDaLanding';
+
+const definirBusca = (busca: string): void => {
+  window.history.pushState({}, '', busca ? `/${busca.startsWith('?') ? busca : `?${busca}`}` : '/');
+};
 
 vi.mock('../lib/sources', () => ({
   fetchPageSpeed: vi.fn(),
@@ -100,11 +104,13 @@ describe('useAnaliseDaLanding', () => {
     pendentes = [];
     comPagespeed = true;
     iniciadas.length = 0;
+    definirBusca('');
     vi.clearAllMocks();
     vi.spyOn(useAudit, 'useAudit').mockImplementation(useAuditFalso);
   });
 
   afterEach(() => {
+    definirBusca('');
     vi.restoreAllMocks();
   });
 
@@ -299,6 +305,82 @@ describe('useAnaliseDaLanding', () => {
     act(() => result.current.runFor('padariadobairro.com.br'));
     expect(result.current.avisoRedeSocial).toBeNull();
     expect(iniciadas).toEqual(['padariadobairro.com.br']);
+    await terminar();
+  });
+
+  test('com ?site= válido preenche o campo normalizado e inicia a análise', async () => {
+    vi.mocked(sources.fetchPageSpeed).mockResolvedValue(pagespeed('desktop'));
+    definirBusca('?site=https://www.Example.com.br/cardapio');
+
+    const { result } = renderHook(() => useAnaliseDaLanding());
+
+    await waitFor(() => expect(result.current.input).toBe('example.com.br'));
+    await waitFor(() => expect(iniciadas).toEqual(['example.com.br']));
+    await terminar();
+  });
+
+  test('com ?site= ausente não inicia análise sozinho', async () => {
+    definirBusca('');
+    const { result } = renderHook(() => useAnaliseDaLanding());
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+
+    expect(result.current.input).toBe('');
+    expect(iniciadas).toEqual([]);
+    expect(sources.fetchPageSpeed).not.toHaveBeenCalled();
+  });
+
+  test('com ?site= inválido preenche o campo e não chama a API', async () => {
+    definirBusca('?site=localhost');
+    const { result } = renderHook(() => useAnaliseDaLanding());
+
+    await waitFor(() => expect(result.current.input).toBe('localhost'));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+
+    expect(iniciadas).toEqual([]);
+    expect(sources.fetchPageSpeed).not.toHaveBeenCalled();
+    expect(result.current.avisoRedeSocial).toBeNull();
+  });
+
+  test.each([
+    ['?site=instagram.com/padaria', 'instagram.com/padaria'],
+    ['?site=%40padaria', '@padaria'],
+    ['?site=https://www.tiktok.com/@loja', 'https://www.tiktok.com/@loja'],
+  ])('com %s bloqueia rede social sem chamar a API', async (busca, entrada) => {
+    definirBusca(busca);
+    const { result } = renderHook(() => useAnaliseDaLanding());
+
+    await waitFor(() => expect(result.current.input).toBe(entrada));
+    await waitFor(() =>
+      expect(result.current.avisoRedeSocial).toMatch(/^Esse endereço é de um perfil/),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+
+    expect(iniciadas).toEqual([]);
+    expect(sources.fetchPageSpeed).not.toHaveBeenCalled();
+  });
+
+  test('StrictMode não dispara a análise do ?site= duas vezes', async () => {
+    vi.mocked(sources.fetchPageSpeed).mockResolvedValue(pagespeed('desktop'));
+    definirBusca('?site=exemplo.com.br');
+
+    const { result } = renderHook(() => useAnaliseDaLanding(), {
+      wrapper: StrictMode,
+    });
+
+    await waitFor(() => expect(result.current.input).toBe('exemplo.com.br'));
+    await waitFor(() => expect(iniciadas).toEqual(['exemplo.com.br']));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    expect(iniciadas).toEqual(['exemplo.com.br']);
     await terminar();
   });
 });
