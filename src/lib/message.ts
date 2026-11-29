@@ -36,7 +36,7 @@ export interface Briefing {
 }
 
 export const briefingWhatsAppUrl = (briefing: Briefing, result: AuditResult | null): string => {
-  const lines: string[] = ['Olá Pedro, vim pela sua página de engenharia para projetos com IA.'];
+  const lines: string[] = ['Olá Pedro, vim pela sua página de serviços web.'];
 
   if (briefing.name.trim()) lines.push(`Meu nome é ${briefing.name.trim()}.`);
   if (briefing.activity.trim()) lines.push(`Projeto / Atividade: ${briefing.activity.trim()}.`);

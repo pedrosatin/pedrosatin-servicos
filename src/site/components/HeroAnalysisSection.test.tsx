@@ -313,3 +313,16 @@ describe('HeroAnalysisSection: campo de endereço', () => {
     expect(campo).not.toHaveAttribute('type', 'url');
   });
 });
+
+
+describe('HeroAnalysisSection: oferta', () => {
+  test('mantém o foco em IA e inclui negócios sem site ou com site antigo logo após o título', () => {
+    renderizar('idle');
+
+    const titulo = screen.getByRole('heading', { level: 1 });
+    expect(titulo).toHaveTextContent('Você criou no Cursor, Lovable ou v0. Eu coloco em produção.');
+    expect(titulo.nextElementSibling).toHaveTextContent(
+      'Também crio sites para clínicas, lojas e escritórios que ainda não têm site ou precisam refazer ou corrigir um site antigo.',
+    );
+  });
+});

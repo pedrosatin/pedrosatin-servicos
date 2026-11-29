@@ -34,6 +34,16 @@ describe('buildStructuredData', () => {
     expect(types).toContain('ItemList');
   });
 
+  it.each(['ProfessionalService', 'WebPage'])('inclui a oferta para negócios sem site ou com site antigo em %s', (tipo) => {
+    const data = JSON.parse(buildStructuredData());
+    const node = data['@graph'].find((item: { '@type': string }) => item['@type'] === tipo);
+
+    expect(node.description).toContain('projetos criados com IA (Cursor, Lovable, v0, Bolt)');
+    expect(node.description).toContain(
+      'Também crio sites para clínicas, lojas e escritórios sem site ou com site antigo para refazer ou corrigir.',
+    );
+  });
+
   it('should correctly escape < characters to prevent XSS in JSON-LD', () => {
     const rawData = buildStructuredData();
 

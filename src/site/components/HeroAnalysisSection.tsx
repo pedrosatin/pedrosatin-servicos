@@ -65,6 +65,9 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
             <span className="lp-title-dim"> Eu coloco em produção.</span>
           </h1>
           <p className="lp-lede">
+            Também crio sites para clínicas, lojas e escritórios que ainda não têm site ou precisam refazer ou corrigir um site antigo.
+          </p>
+          <p className="lp-lede">
             Deploy com domínio próprio, banco de dados real, correção de bugs e velocidade no celular. Sem mensalidade, código 100% seu. Tem um link público ou protótipo? Teste a saúde dele abaixo.
           </p>
         </div>

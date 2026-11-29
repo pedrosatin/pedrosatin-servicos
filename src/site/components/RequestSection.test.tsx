@@ -23,7 +23,7 @@ describe('RequestSection: necessidades', () => {
     render(<Formulario />);
 
     const grupo = screen.getByRole('group', { name: 'Do que você precisa' });
-    expect(grupo.querySelectorAll('button[aria-pressed]')).toHaveLength(7);
+    expect(grupo.querySelectorAll('button[aria-pressed]')).toHaveLength(9);
   });
 
   test('"Quero que meu site apareça no Google" vem antes de "Ainda não sei", que fica por último', () => {
@@ -33,6 +33,24 @@ describe('RequestSection: necessidades', () => {
     const textos = Array.from(grupo.querySelectorAll('button')).map((b) => b.textContent);
 
     expect(textos.slice(-2)).toEqual([NEEDS.google, NEEDS.naoSei]);
+  });
+
+  test.each([
+    'Ainda não tenho site',
+    'Tenho um site antigo e quero refazer ou corrigir',
+  ])('permite escolher "%s" e abrir o WhatsApp sem informar um link', (necessidade) => {
+    render(<Formulario />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nome' }), { target: { value: 'Ana' } });
+
+    const opcao = screen.getByRole('button', { name: necessidade });
+    fireEvent.click(opcao);
+
+    expect(opcao).toHaveAttribute('aria-pressed', 'true');
+    const link = screen.getByRole('link', { name: 'Abrir WhatsApp com esta mensagem' });
+    const mensagem = new URL(link.getAttribute('href')!).searchParams.get('text');
+    expect(mensagem).toContain(`Necessidade: ${necessidade}.`);
+    expect(mensagem).not.toContain('Link / Site atual:');
+    expect(mensagem).not.toContain('projetos com IA');
   });
 
   test('aria-pressed acompanha a opção escolhida', () => {

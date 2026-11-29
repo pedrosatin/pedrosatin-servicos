@@ -80,6 +80,23 @@ describe('message', () => {
   });
 
   describe('briefingWhatsAppUrl', () => {
+    it.each([
+      ['Ainda não tenho site', ''],
+      ['Tenho um site antigo e quero refazer ou corrigir', 'clinica.com.br'],
+    ])('gera mensagem para "%s" sem pressupor uso de IA', (need, currentSite) => {
+      briefingWhatsAppUrl({ name: 'Ana', activity: 'Clínica', need, currentSite, notes: '' }, null);
+
+      const mensagem = vi.mocked(buildWhatsAppUrl).mock.calls[0]![0];
+      expect(mensagem).toBe(
+        'Olá Pedro, vim pela sua página de serviços web.\n' +
+        'Meu nome é Ana.\n' +
+        'Projeto / Atividade: Clínica.\n' +
+        `Necessidade: ${need}.\n` +
+        (currentSite ? `Link / Site atual: ${currentSite}\n` : '') +
+        '\nPodemos conversar sobre o levantamento técnico e o orçamento?',
+      );
+    });
+
     it('should build URL for minimal briefing', () => {
       const briefing = {
         name: '',
@@ -92,7 +109,7 @@ describe('message', () => {
       briefingWhatsAppUrl(briefing, null);
 
       expect(buildWhatsAppUrl).toHaveBeenCalledWith(
-        'Olá Pedro, vim pela sua página de engenharia para projetos com IA.\n\n' +
+        'Olá Pedro, vim pela sua página de serviços web.\n\n' +
         'Podemos conversar sobre o levantamento técnico e o orçamento?'
       );
     });
@@ -109,7 +126,7 @@ describe('message', () => {
       briefingWhatsAppUrl(briefing, null);
 
       expect(buildWhatsAppUrl).toHaveBeenCalledWith(
-        'Olá Pedro, vim pela sua página de engenharia para projetos com IA.\n' +
+        'Olá Pedro, vim pela sua página de serviços web.\n' +
         'Meu nome é João.\n' +
         'Projeto / Atividade: E-commerce.\n' +
         'Necessidade: Refazer o site.\n' +
@@ -141,7 +158,7 @@ describe('message', () => {
       briefingWhatsAppUrl(briefing, mockResult);
 
       expect(buildWhatsAppUrl).toHaveBeenCalledWith(
-        'Olá Pedro, vim pela sua página de engenharia para projetos com IA.\n' +
+        'Olá Pedro, vim pela sua página de serviços web.\n' +
         'Meu nome é Maria.\n' +
         'Projeto / Atividade: Blog.\n' +
         'Necessidade: SEO.\n' +
@@ -173,7 +190,7 @@ describe('message', () => {
       briefingWhatsAppUrl(briefing, mockResult);
 
       expect(buildWhatsAppUrl).toHaveBeenCalledWith(
-        'Olá Pedro, vim pela sua página de engenharia para projetos com IA.\n' +
+        'Olá Pedro, vim pela sua página de serviços web.\n' +
         'Meu nome é Carlos.\n' +
         'Link / Site atual: carlos.com\n\n' +
         'Podemos conversar sobre o levantamento técnico e o orçamento?'
@@ -201,7 +218,7 @@ describe('message', () => {
       briefingWhatsAppUrl(briefing, resultado);
 
       expect(buildWhatsAppUrl).toHaveBeenCalledWith(
-        'Olá Pedro, vim pela sua página de engenharia para projetos com IA.\n' +
+        'Olá Pedro, vim pela sua página de serviços web.\n' +
         'Meu nome é Ana.\n' +
         'Necessidade: Quero que meu site apareça no Google.\n' +
         'Link / Site atual: ana.com.br\n' +

@@ -10,7 +10,7 @@ const BUSINESS_ID = `${SITE_URL}/#servico`;
 const SITE_NAME = 'Pedro Satin: Engenharia Web e Deploy para Projetos com IA';
 
 const DESCRIPTION =
-  'Engenharia web e deploy sob demanda para projetos criados com IA (Cursor, Lovable, v0, Bolt). Publicação com domínio próprio, correção de bugs, banco de dados, pagamentos e SEO técnico. Sem mensalidade, código 100% seu.';
+  'Engenharia web e deploy sob demanda para projetos criados com IA (Cursor, Lovable, v0, Bolt). Também crio sites para clínicas, lojas e escritórios sem site ou com site antigo para refazer ou corrigir. Publicação com domínio próprio, correção de bugs, banco de dados, pagamentos e SEO técnico. Sem mensalidade, código 100% seu.';
 
 function buildServicesCatalog(providerId: string) {
   return {
