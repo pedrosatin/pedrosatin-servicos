@@ -110,19 +110,23 @@ searchable part of the page, didn't exist for crawlers at all.
    egress IPs, which usually answers 429. Keep the key restricted to the
    PageSpeed Insights API. The old `VITE_PSI_KEY` shipped in browser bundles;
    since November 2026 Google rejects it, and the deploy no longer reads it.
-3. **GitHub environment and secrets.** The `deploy` job targets the
-   `production` environment. In GitHub, open **Settings → Environments**,
-   create `production`, restrict deployment branches to `master` (under
-   **Deployment branches and tags** → **Selected branches and tags**), and
-   optionally add required reviewers. With required reviewers, each deploy
-   waits for approval before it runs. Move `CLOUDFLARE_API_TOKEN` and
+3. **GitHub environment and secrets.** On pushes and manual runs on `master`,
+   the `release` job runs lint, types, tests and build, then deploys, all in
+   one job that targets the `production` environment. Pull requests run only
+   the `quality` job, which has no environment and cannot read its secrets.
+   In GitHub, open **Settings → Environments**, create `production`, restrict
+   deployment branches to `master` (under **Deployment branches and tags** →
+   **Selected branches and tags**), and optionally add required reviewers.
+   With required reviewers, each `release` run waits for approval before it
+   starts, tests included. Move `CLOUDFLARE_API_TOKEN` and
    `PSI_KEY` into the `production` environment's secrets, then delete both
    from repository secrets so unprotected workflows or branches cannot read
    them. (`CLOUDFLARE_ACCOUNT_ID` may stay as-is or move to the environment as
    well.) After this move, rolling back to a workflow without `environment:`
    needs the repository secrets recreated first, or the deploy fails to
    authenticate.
-4. **Updating pinned actions.** `.github/workflows/deploy.yml` pins GitHub
+4. **Updating pinned actions.** `.github/workflows/deploy.yml` and the
+   composite action in `.github/actions/quality/action.yml` pin GitHub
    Actions to full 40-character commit SHAs instead of mutable tags.
    [`.github/dependabot.yml`](.github/dependabot.yml) opens weekly PRs for
    `github-actions` updates, keeping each SHA and version comment in sync. To
