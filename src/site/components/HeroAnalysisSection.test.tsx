@@ -390,3 +390,20 @@ describe('HeroAnalysisSection: aviso de perfil de rede social', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(aviso);
   });
 });
+
+
+test('clique do resultado envia só o enum sem impedir o link do WhatsApp', () => {
+  const fetch = vi.fn().mockRejectedValue(new Error('offline'));
+  vi.stubGlobal('fetch', fetch);
+  renderizar('done', resultado({}));
+  const link = screen.getByRole('link', { name: 'Enviar diagnóstico no WhatsApp' });
+  const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+  fireEvent(link, click);
+  expect(click.defaultPrevented).toBe(false);
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link.getAttribute('href')).toMatch(/^https:\/\/wa.me\//);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(fetch.mock.calls[0]?.[1]).toEqual({
+    method: 'POST', body: 'whatsapp_result_click', keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer',
+  });
+});

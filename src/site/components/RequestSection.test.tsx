@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Briefing } from '../../lib/message';
 import { FAQ_ITEMS } from '../../lib/faq';
 import { PRAZO_DEPLOY } from '../../lib/prazos';
@@ -130,4 +130,34 @@ describe('RequestSection: campo de atividade', () => {
     const campo = screen.getByRole('textbox', { name: 'Atividade ou projeto' });
     expect(campo).toHaveAttribute('placeholder', 'app feito com IA, sistema, clínica, loja virtual');
   });
+});
+
+
+afterEach(() => vi.unstubAllGlobals());
+
+test('clique do formulário não envia os dados preenchidos nem impede o WhatsApp', () => {
+  const fetch = vi.fn().mockRejectedValue(new Error('offline'));
+  vi.stubGlobal('fetch', fetch);
+  render(<Formulario />);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Nome' }), { target: { value: 'Ana' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Ainda não tenho site' }));
+  const link = screen.getByRole('link', { name: 'Abrir WhatsApp com esta mensagem' });
+  const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+  fireEvent(link, click);
+  expect(click.defaultPrevented).toBe(false);
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link.getAttribute('href')).toMatch(/^https:\/\/wa.me\//);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(fetch.mock.calls[0]?.[1]).toEqual({
+    method: 'POST', body: 'whatsapp_form_click', keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer',
+  });
+});
+
+test('link genérico de WhatsApp na lateral não conta como clique do formulário', () => {
+  const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetch);
+  render(<Formulario />);
+  const sidebarLink = screen.getByRole('link', { name: /\+55/ });
+  fireEvent.click(sidebarLink);
+  expect(fetch).not.toHaveBeenCalled();
 });

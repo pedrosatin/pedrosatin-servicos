@@ -1113,3 +1113,101 @@ describe('subrequest budget', () => {
     ).rejects.toThrow(/limite de 5 requisições/);
   });
 });
+
+
+describe('contagens agregadas', () => {
+  const click = (
+    body: string,
+    origin: string | null = 'https://servicos.pedrosatin.com',
+    method = 'POST',
+    ip: string | null = '203.0.113.40',
+  ) => {
+    const headers: Record<string, string> = {};
+    if (origin) headers.origin = origin;
+    if (ip) headers['cf-connecting-ip'] = ip;
+    return new Request('https://servicos-api.pedrosatin.com/events', {
+      method, headers, ...(method === 'POST' ? { body } : {}),
+    });
+  };
+
+  it.each(['whatsapp_result_click', 'whatsapp_form_click'])('grava somente o enum %s e o contador', async (event) => {
+    const writeDataPoint = vi.fn();
+    const response = await worker.fetch(click(event), { ANALYTICS: { writeDataPoint } });
+    expect(response.status).toBe(204);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('access-control-allow-origin')).toBe('https://servicos.pedrosatin.com');
+    expect(writeDataPoint.mock.calls).toEqual([[{ blobs: [event, ''], doubles: [1] }]]);
+  });
+
+  it.each(['audit_started', 'audit_completed', '', 'invalid', 'whatsapp_form_click?url=https://cliente.example',
+    '{"event":"whatsapp_form_click","name":"Ana"}', 'x'.repeat(100)])('recusa payload %s sem gravar', async (body) => {
+    const writeDataPoint = vi.fn();
+    expect((await worker.fetch(click(body), { ANALYTICS: { writeDataPoint } })).status).toBe(400);
+    expect(writeDataPoint).not.toHaveBeenCalled();
+  });
+
+  it.each([null, 'https://denied.example'])('recusa origem %s', async (origin) => {
+    const writeDataPoint = vi.fn();
+    expect((await worker.fetch(click('whatsapp_form_click', origin), { ANALYTICS: { writeDataPoint } })).status).toBe(403);
+    expect(writeDataPoint).not.toHaveBeenCalled();
+  });
+
+  it('aceita preflight e exige POST', async () => {
+    const options = await worker.fetch(click('', undefined, 'OPTIONS'), {});
+    expect(options.status).toBe(204);
+    expect(options.headers.get('access-control-allow-methods')).toContain('POST');
+    expect((await worker.fetch(click('', undefined, 'GET'), {})).status).toBe(405);
+  });
+
+  it('preserva os cliques sem binding ou com escrita falha', async () => {
+    expect((await worker.fetch(click('whatsapp_form_click'), {})).status).toBe(204);
+    expect((await worker.fetch(click('whatsapp_result_click'), {
+      ANALYTICS: { writeDataPoint: () => { throw new Error('unavailable'); } },
+    })).status).toBe(204);
+  });
+
+  it('conta início e conclusão ok inclusive em cache sem URL, IP ou UA', async () => {
+    installFetch(() => new Response('<html><title>Cliente</title></html>'));
+    const writeDataPoint = vi.fn();
+    for (let i = 0; i < 2; i++) {
+      expect((await worker.fetch(auditRequest(), { ANALYTICS: { writeDataPoint } })).status).toBe(200);
+    }
+    expect(writeDataPoint.mock.calls).toEqual(Array.from({ length: 2 }, () => [
+      [{ blobs: ['audit_started', ''], doubles: [1] }],
+      [{ blobs: ['audit_completed', 'ok'], doubles: [1] }],
+    ]).flat());
+  });
+
+  it('conta conclusão com erro sem mensagem nem URL', async () => {
+    installFetch(() => { throw new Error('secret'); });
+    const writeDataPoint = vi.fn();
+    await worker.fetch(auditRequest(), { ANALYTICS: { writeDataPoint } });
+    expect(writeDataPoint.mock.calls).toEqual([
+      [{ blobs: ['audit_started', ''], doubles: [1] }],
+      [{ blobs: ['audit_completed', 'error'], doubles: [1] }],
+    ]);
+  });
+
+  it('exige cf-connecting-ip e aplica limite de taxa em /events', async () => {
+    const writeDataPoint = vi.fn();
+    expect((await worker.fetch(click('whatsapp_form_click', undefined, 'POST', null), { ANALYTICS: { writeDataPoint } })).status).toBe(403);
+    expect(writeDataPoint).not.toHaveBeenCalled();
+    for (let i = 0; i < 30; i++) {
+      expect((await worker.fetch(click('whatsapp_form_click', undefined, 'POST', '203.0.113.41'), { ANALYTICS: { writeDataPoint } })).status).toBe(204);
+    }
+    const limited = await worker.fetch(click('whatsapp_form_click', undefined, 'POST', '203.0.113.41'), { ANALYTICS: { writeDataPoint } });
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toBeTruthy();
+    expect(writeDataPoint).toHaveBeenCalledTimes(30);
+  });
+
+  it('não conta requisição rejeitada e preserva auditoria quando escrita falha', async () => {
+    const writeDataPoint = vi.fn(() => { throw new Error('unavailable'); });
+    await worker.fetch(auditRequest('203.0.113.30', ''), { ANALYTICS: { writeDataPoint } });
+    expect(writeDataPoint).not.toHaveBeenCalled();
+    installFetch(() => new Response('<html>OK</html>'));
+    const response = await worker.fetch(auditRequest(), { ANALYTICS: { writeDataPoint } });
+    expect((await response.json() as { ok: boolean }).ok).toBe(true);
+    expect(writeDataPoint).toHaveBeenCalledTimes(2);
+  });
+});
