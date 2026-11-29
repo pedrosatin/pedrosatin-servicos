@@ -525,6 +525,61 @@ describe('host allowlist', () => {
   });
 });
 
+describe('HTTPS', () => {
+  const HSTS = 'max-age=31536000; includeSubDomains';
+  const send = (url: string, method: string, ip: string) =>
+    worker.fetch(new Request(url, {
+      method, headers: { origin: 'https://servicos.pedrosatin.com', 'cf-connecting-ip': ip },
+    }), {});
+
+  it('redirects GET and HEAD over HTTP to the same URL over HTTPS without touching the network', async () => {
+    const mock = installFetch(() => new Response('<title>ok</title>'));
+    for (const [i, method] of ['GET', 'HEAD'].entries()) {
+      const response = await send('http://servicos-api.pedrosatin.com/audit?url=example.com&x=1', method, `198.51.100.${30 + i}`);
+      expect(response.status).toBe(308);
+      expect(response.headers.get('location')).toBe('https://servicos-api.pedrosatin.com/audit?url=example.com&x=1');
+      expect(response.headers.get('strict-transport-security')).toBeNull();
+    }
+    expect(mock).not.toHaveBeenCalled();
+    expect(rateLimitCache.size).toBe(0);
+  });
+
+  it('refuses other methods over HTTP without running the audit', async () => {
+    const mock = installFetch(() => new Response('<title>ok</title>'));
+    for (const [i, method] of ['POST', 'PUT', 'DELETE', 'OPTIONS'].entries()) {
+      const response = await send('http://servicos-api.pedrosatin.com/audit?url=example.com', method, `198.51.100.${40 + i}`);
+      expect(response.status).toBe(403);
+      expect(response.headers.get('location')).toBeNull();
+      expect(response.headers.get('cache-control')).toBe('no-store');
+    }
+    expect(mock).not.toHaveBeenCalled();
+    expect(rateLimitCache.size).toBe(0);
+  });
+
+  it('sends HSTS on every HTTPS answer, including errors and preflight', async () => {
+    installFetch(() => new Response('<title>ok</title>', { headers: { 'content-type': 'text/html' } }));
+    const responses = [
+      await send('https://servicos-api.pedrosatin.com/audit?url=example.com', 'GET', '198.51.100.50'),
+      await send('https://servicos-api.pedrosatin.com/audit', 'POST', '198.51.100.51'),
+      await send('https://servicos-api.pedrosatin.com/audit', 'OPTIONS', '198.51.100.52'),
+      await send('https://servicos-api.pedrosatin.com/unknown', 'GET', '198.51.100.53'),
+      await send('https://attacker-chosen.invalid/audit', 'GET', '198.51.100.54'),
+    ];
+    expect(responses.map((r) => r.status)).toEqual([200, 405, 204, 404, 404]);
+    for (const response of responses) expect(response.headers.get('strict-transport-security')).toBe(HSTS);
+  });
+
+  it('keeps plain HTTP on localhost for the dev server', async () => {
+    installFetch(() => new Response('{}', { headers: { 'content-type': 'application/json' } }));
+    const dev = { ALLOWED_HOSTS: 'localhost,127.0.0.1' };
+    const response = await worker.fetch(new Request('http://localhost:8787/pagespeed?domain=example.com&strategy=mobile', {
+      headers: { origin: 'https://servicos.pedrosatin.com', 'cf-connecting-ip': '127.0.0.1' },
+    }), dev);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('strict-transport-security')).toBeNull();
+  });
+});
+
 describe('PageSpeed proxy', () => {
   it('logs only the status codes of a Google error, never its message', async () => {
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});

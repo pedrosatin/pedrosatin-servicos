@@ -42,6 +42,14 @@ e as preview URLs (`preview_urls = false`). A regra de Rate Limiting do WAF
 descrita abaixo filtra pelo host do domínio próprio, e um segundo hostname
 passaria sem ela.
 
+## Só HTTPS
+
+Num host atendido, GET e HEAD em `http://` recebem 308 para a mesma URL em
+`https://`. Os outros métodos recebem 403, sem contar no limite por cliente e
+sem subrequest. Toda resposta em HTTPS leva
+`Strict-Transport-Security: max-age=31536000; includeSubDomains`, sem `preload`.
+`localhost`, `127.0.0.1` e `[::1]` continuam em HTTP para o servidor de dev.
+
 ## Publicar
 
 ```bash
