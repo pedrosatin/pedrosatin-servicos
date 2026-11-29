@@ -1,4 +1,8 @@
-import { PRAZO_DEPLOY } from './prazos';
+import {
+  PRAZO_DEPLOY,
+  PRAZO_RESPOSTA,
+  TEXTO_PRAZOS_TIPICOS,
+} from './prazos';
 
 export interface FaqItem {
   q: string;
@@ -53,7 +57,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     q: 'Em quanto tempo o projeto fica pronto?',
     a: [
-      `Publicações com domínio próprio e deploy levam de ${PRAZO_DEPLOY}. Correções de bugs ou integrações de banco de dados e pagamentos costumam levar poucos dias. O prazo exato é informado junto com o orçamento antes do início.`,
+      `Respondo em ${PRAZO_RESPOSTA}. ${TEXTO_PRAZOS_TIPICOS} Publicação com domínio próprio e deploy: ${PRAZO_DEPLOY}. O prazo exato sai no orçamento antes do início.`,
     ],
   },
   {

@@ -3,7 +3,17 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { Briefing } from '../../lib/message';
 import { FAQ_ITEMS } from '../../lib/faq';
-import { PRAZO_DEPLOY } from '../../lib/prazos';
+import {
+  ETAPAS_DEPOIS,
+  PRAZO_CORRECAO_PONTUAL,
+  PRAZO_DEPLOY,
+  PRAZO_LANDING,
+  PRAZO_RESPOSTA,
+  PRAZO_SITE_INSTITUCIONAL,
+  TEXTO_NOTA_FORMULARIO,
+  TEXTO_PRAZO_LEVANTAMENTO,
+  TEXTO_PRAZOS_TIPICOS,
+} from '../../lib/prazos';
 import { NEEDS } from '../../lib/services';
 import { RequestSection } from './RequestSection';
 
@@ -89,14 +99,14 @@ describe('RequestSection: o que acontece depois', () => {
     [
       0,
       'Levantamento',
-      'resposta em horário comercial, sem custo',
+      TEXTO_PRAZO_LEVANTAMENTO,
       'manda o link ou descreve o projeto',
     ],
     [1, 'Orçamento', 'junto com o levantamento', 'aprova o escopo escrito e o valor'],
     [
       2,
       'Execução e entrega',
-      'deploy em 1 a 3 dias úteis; demais serviços, o prazo do orçamento',
+      `deploy em ${PRAZO_DEPLOY}; demais serviços, o prazo do orçamento`,
       'cria as contas no seu nome (domínio, hospedagem) e me dá acesso',
     ],
   ])('passo %i (%s) mostra o prazo e o que o cliente faz', (indice, titulo, prazo, voceFaz) => {
@@ -114,12 +124,23 @@ describe('RequestSection: o que acontece depois', () => {
     expect(item.querySelectorAll('dd')).toHaveLength(2);
   });
 
-  test('o prazo de deploy do passo 3 é o mesmo que o FAQ promete', () => {
-    const passo3 = etapas()[2]!;
+  test('a nota do formulário, as etapas e o FAQ leem a mesma fonte de prazos', () => {
+    const itens = etapas();
     const faq = FAQ_ITEMS.find((item) => item.q.startsWith('Em quanto tempo'))!;
+    const textoFaq = faq.a.join(' ');
 
-    expect(passo3).toHaveTextContent(PRAZO_DEPLOY);
-    expect(faq.a.join(' ')).toContain(PRAZO_DEPLOY);
+    expect(screen.getByText(TEXTO_NOTA_FORMULARIO)).toBeInTheDocument();
+    expect(TEXTO_NOTA_FORMULARIO).toContain(PRAZO_RESPOSTA);
+    expect(ETAPAS_DEPOIS[0]!.prazo).toBe(TEXTO_PRAZO_LEVANTAMENTO);
+    expect(TEXTO_PRAZO_LEVANTAMENTO).toContain(PRAZO_RESPOSTA);
+    expect(screen.getByText(TEXTO_PRAZO_LEVANTAMENTO)).toBeInTheDocument();
+    expect(textoFaq).toContain(PRAZO_RESPOSTA);
+    expect(textoFaq).toContain(TEXTO_PRAZOS_TIPICOS);
+    expect(textoFaq).toContain(PRAZO_LANDING);
+    expect(textoFaq).toContain(PRAZO_SITE_INSTITUCIONAL);
+    expect(textoFaq).toContain(PRAZO_CORRECAO_PONTUAL);
+    expect(textoFaq).toContain(PRAZO_DEPLOY);
+    expect(itens[2]!).toHaveTextContent(PRAZO_DEPLOY);
   });
 });
 

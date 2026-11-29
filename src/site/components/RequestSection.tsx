@@ -2,7 +2,7 @@ import { countWhatsAppClick } from '../../lib/analytics';
 import React from 'react';
 import { CONTACT, buildWhatsAppUrl } from '../../lib/config';
 import { briefingWhatsAppUrl, type Briefing } from '../../lib/message';
-import { ETAPAS_DEPOIS } from '../../lib/prazos';
+import { ETAPAS_DEPOIS, TEXTO_NOTA_FORMULARIO } from '../../lib/prazos';
 import { NEED_OPTIONS } from '../../lib/services';
 import type { AuditResult } from '../../lib/types';
 import { RotuloDaSecao } from './RotuloDaSecao';
@@ -122,9 +122,7 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
             </div>
 
             <div className="lp-request-submit">
-              <p className="lp-request-note">
-                Resposta rápida em horário comercial. O levantamento não tem custo.
-              </p>
+              <p className="lp-request-note">{TEXTO_NOTA_FORMULARIO}</p>
               {briefingReady ? (
                 <a
                   className="lp-btn lp-btn-solid lp-btn-lg"
