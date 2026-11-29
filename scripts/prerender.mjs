@@ -1,5 +1,6 @@
 
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
+import { collectFontPreloads } from './fontPreloads.mjs';
 import { inlineStyles } from './inlineStyles.mjs';
 import { faltasNoSsr, render } from '../dist-ssr/entry-server.js';
 import { buildNotFoundHtml, ROOT_MARKER } from './notFoundPage.mjs';
@@ -9,24 +10,6 @@ const page = new URL('index.html', dist);
 const notFoundPage = new URL('404.html', dist);
 const sitemap = new URL('sitemap.xml', dist);
 const ssrDir = new URL('../dist-ssr/', import.meta.url);
-
-async function collectFontPreloads(distDir) {
-  const assets = await readdir(new URL('assets/', distDir));
-  const fonts = assets.filter((name) => name.endsWith('.woff2'));
-
-  if (fonts.length === 0) {
-    throw new Error('Nenhuma fonte .woff2 em dist/assets/. O import em index.css saiu?');
-  }
-
-  const tags = fonts
-    .map(
-      (name) =>
-        `<link rel="preload" href="/assets/${name}" as="font" type="font/woff2" crossorigin />`,
-    )
-    .join('\n    ');
-
-  return { tags, count: fonts.length };
-}
 
 async function updateSitemapDate(sitemapPath, today) {
   const xml = await readFile(sitemapPath, 'utf8');

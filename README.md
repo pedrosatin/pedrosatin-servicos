@@ -20,7 +20,7 @@ PageSpeed requests go through the Worker, which keeps `PSI_KEY` out of browser a
 ```
 src/site/      the landing page
 src/lib/       audit engine, FAQ and service copy, structured data
-src/fontes/    Inter and JetBrains Mono, served from this domain
+src/fontes/    Inter (self-hosted); mono chrome uses the system stack
 src/entry-server.tsx   static rendering used at build time
 scripts/       prerendering, share image, and iOS icon generation
 worker/        reads third-party HTML, robots.txt, and sitemaps
@@ -54,10 +54,10 @@ something broke.
 
 ## No third-party requests
 
-The page loads nothing from a server the visitor didn't choose. Fonts ship
-from `src/fontes/`, with license and update instructions in
-`src/fontes/LICENCA.md`; there's no analytics, no tag manager, no external
-widget. The CSP in `public/_headers` enforces this in practice.
+The page loads nothing from a server the visitor didn't choose. Inter ships
+from `src/fontes/` (license in `src/fontes/LICENCA.md`); monospace chrome uses
+the system stack. There's no analytics, no tag manager, no external widget.
+The CSP in `public/_headers` enforces this in practice.
 `style-src` and `font-src` are scoped to `'self'`, and `connect-src` lists,
 one by one, the data sources the audit queries. Adding a third-party script
 without touching that file simply won't work, which is the intended
