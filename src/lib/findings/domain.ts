@@ -28,7 +28,7 @@ const checkRegistrationExpiry = (registration: DomainRegistration): Finding | un
       id: 'dominio-renovacao-proxima',
       area: 'dominio',
       severity: 'warning',
-      title: `Renovação do domínio em ${days} dias`,
+      title: `Renovação do domínio em ${days} ${plural(days, 'dia', 'dias')}`,
       evidence: `Registro válido até ${formatDate(registration.expiresAt)}.`,
       action: 'Vale conferir se o cartão cadastrado no registrador continua válido.',
     };
@@ -39,7 +39,7 @@ const checkRegistrationExpiry = (registration: DomainRegistration): Finding | un
       area: 'dominio',
       severity: 'good',
       title: 'Registro do domínio em dia',
-      evidence: `Válido até ${formatDate(registration.expiresAt)} (${days} dias), registrado em ${formatDate(registration.registeredAt)}.`,
+      evidence: `Válido até ${formatDate(registration.expiresAt)} (${days} ${plural(days, 'dia', 'dias')}), registrado em ${formatDate(registration.registeredAt)}.`,
       action: 'Nada a fazer neste ponto.',
     };
   }
