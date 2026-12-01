@@ -125,6 +125,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
               <input
                 ref={inputRef}
                 className="lp-prompt-input"
+                name="dominio"
                 value={input}
                 onChange={(event) => onInputChange(event.target.value)}
                 placeholder="seusite.com.br"

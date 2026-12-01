@@ -145,6 +145,38 @@ describe('RequestSection: campo de atividade', () => {
   });
 });
 
+describe('RequestSection: atributos dos campos para celular e preenchimento', () => {
+  test('Link do projeto pede teclado de endereço sem capitalização nem corretor', () => {
+    render(<Formulario />);
+
+    const campo = screen.getByRole('textbox', { name: 'Link do projeto ou site atual (opcional)' });
+    expect(campo).toHaveAttribute('name', 'link');
+    expect(campo).toHaveAttribute('inputmode', 'url');
+    expect(campo).toHaveAttribute('autocapitalize', 'off');
+    expect(campo).toHaveAttribute('autocorrect', 'off');
+    expect(campo).toHaveAttribute('spellcheck', 'false');
+    expect(campo).toHaveAttribute('autocomplete', 'url');
+  });
+
+  test('todos os quatro campos têm name e autocomplete adequado', () => {
+    render(<Formulario />);
+
+    const nome = screen.getByRole('textbox', { name: 'Nome' });
+    const atividade = screen.getByRole('textbox', { name: 'Atividade ou projeto' });
+    const link = screen.getByRole('textbox', { name: 'Link do projeto ou site atual (opcional)' });
+    const notas = screen.getByRole('textbox', { name: 'Algo que eu deva saber antes' });
+
+    expect(nome).toHaveAttribute('name', 'nome');
+    expect(nome).toHaveAttribute('autocomplete', 'name');
+    expect(atividade).toHaveAttribute('name', 'atividade');
+    expect(atividade).toHaveAttribute('autocomplete', 'off');
+    expect(link).toHaveAttribute('name', 'link');
+    expect(link).toHaveAttribute('autocomplete', 'url');
+    expect(notas).toHaveAttribute('name', 'notas');
+    expect(notas).toHaveAttribute('autocomplete', 'off');
+  });
+});
+
 
 afterEach(() => vi.unstubAllGlobals());
 

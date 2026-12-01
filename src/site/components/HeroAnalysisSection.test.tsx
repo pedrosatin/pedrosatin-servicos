@@ -502,10 +502,12 @@ describe('HeroAnalysisSection: campo de endereço', () => {
     renderizar('idle');
 
     const campo = screen.getByRole('textbox', { name: 'Endereço do site a analisar' });
+    expect(campo).toHaveAttribute('name', 'dominio');
     expect(campo).toHaveAttribute('inputmode', 'url');
     expect(campo).toHaveAttribute('autocapitalize', 'off');
     expect(campo).toHaveAttribute('autocorrect', 'off');
     expect(campo).toHaveAttribute('spellcheck', 'false');
+    expect(campo).toHaveAttribute('autocomplete', 'off');
     expect(campo).toHaveAttribute('enterkeyhint', 'go');
     expect(campo).not.toHaveAttribute('type', 'url');
   });
