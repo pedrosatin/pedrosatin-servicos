@@ -3,6 +3,7 @@ import React from 'react';
 import { CONTACT, PROFILE } from '../../lib/config';
 import { auditWhatsAppUrl } from '../../lib/message';
 import type { AuditResult } from '../../lib/types';
+import type { AuditPhase } from '../../lib/useAudit';
 import { SECOES_DO_MENU } from '../secoesDoMenu';
 import { useAlturaDoCabecalho } from '../useAlturaDoCabecalho';
 import { useMenuMovel } from '../useMenuMovel';
@@ -10,11 +11,12 @@ import { useMenuMovel } from '../useMenuMovel';
 export const ID_MENU_MOVEL = 'menu-movel';
 
 interface SiteHeaderProps {
+  phase?: AuditPhase;
   result: AuditResult | null;
   domain: string;
 }
 
-export const SiteHeader: React.FC<SiteHeaderProps> = ({ result, domain }) => {
+export const SiteHeader: React.FC<SiteHeaderProps> = ({ phase = 'idle', result, domain }) => {
   const headerRef = useAlturaDoCabecalho<HTMLElement>();
   const { aberto, botaoRef, alternar, fechar } = useMenuMovel(headerRef);
   const whatsappUrl = auditWhatsAppUrl(result, domain);
@@ -24,7 +26,10 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ result, domain }) => {
       <div className="lp-statusbar">
         <div className="lp-wrap lp-statusbar-inner">
           <span className="lp-statusbar-item">
-            <span className="lp-pulse" aria-hidden="true" />
+            <span
+              className={phase === 'running' ? 'lp-pulse is-running' : 'lp-pulse'}
+              aria-hidden="true"
+            />
             análise de site grátis
           </span>
           <span className="lp-statusbar-sep">/</span>

@@ -59,7 +59,7 @@ export const LandingPage: React.FC = () => {
         Pular para a análise
       </a>
 
-      <SiteHeader result={result} domain={domain} />
+      <SiteHeader phase={phase} result={result} domain={domain} />
 
       <SecoesVisiveisContext.Provider value={visiveis}>
         <main className="lp-main">

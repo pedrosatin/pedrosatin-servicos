@@ -224,7 +224,7 @@ describe('useAnaliseDaLanding', () => {
     secao.remove();
   });
 
-  test('o link de pular leva a página até a análise e põe o foco no campo', () => {
+  test('o link de pular leva a página até a análise sem rolagem animada e põe o foco no campo', () => {
     const secao = document.createElement('section');
     secao.id = 'analise';
     secao.scrollIntoView = vi.fn();
@@ -239,7 +239,7 @@ describe('useAnaliseDaLanding', () => {
     act(() => result.current.pularParaAnalise(clique));
 
     expect(clique.preventDefault).toHaveBeenCalled();
-    expect(secao.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    expect(secao.scrollIntoView).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
     expect(focar).toHaveBeenCalledWith({ preventScroll: true });
     expect(iniciadas).toEqual([]);
     secao.remove();

@@ -134,6 +134,9 @@
   height: 6px;
   border-radius: 50%;
   background: var(--green);
+}
+
+.lp-pulse.is-running {
   animation: lp-pulse 2.4s ease-in-out infinite;
 }
 
@@ -257,7 +260,9 @@
   height: 1.5px;
   background: currentColor;
   border-radius: 1px;
-  transition: transform 0.16s ease, opacity 0.16s ease;
+  transition:
+    transform var(--dur-ui) var(--ease-in-out),
+    opacity var(--dur-ui) var(--ease-in-out);
 }
 
 .lp-menu-toggle[aria-expanded='true'] {
@@ -2233,7 +2238,7 @@
 
 .lp-faq-sign::after {
   transform: rotate(90deg);
-  transition: transform 0.15s ease;
+  transition: transform var(--dur-ui) var(--ease-in-out);
 }
 
 .lp-faq-item[open] .lp-faq-sign::after {
@@ -2954,10 +2959,22 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lp-pulse,
+  .lp-pulse.is-running,
   .lp-device-loading span,
   .lp-glyph.running {
     animation: none;
+  }
+
+  .lp-menu-icon span,
+  .lp-faq-sign::after {
+    transition: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .lp-terminal-summary-link:hover::after,
+    .lp-service-cta:hover::after {
+      transform: none;
+    }
   }
 
   .lp-entrada-resumo,
