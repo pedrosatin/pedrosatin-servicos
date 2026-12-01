@@ -205,6 +205,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
             <div className="lp-device-screen">
               {comScreenshot(mobile) ? (
                 <img
+                  className="lp-entrada-captura"
                   src={mobile.screenshot}
                   alt={`Como ${result?.domain} aparece em um celular`}
                 />
@@ -236,7 +237,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
       </div>
 
       {result && !result.coverage.complete && (
-        <div className="lp-incomplete">
+        <div className="lp-incomplete lp-entrada-veredito">
           <h2>Análise incompleta</h2>
           <p>
             Não foi possível concluir {result.coverage.missing.join(' e ')}. Sem isso, não há
@@ -249,7 +250,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
 
       {result && counts && (
         <div
-          className={`lp-verdict ${result.score ? '' : 'no-score'}`}
+          className={`lp-verdict lp-entrada-veredito ${result.score ? '' : 'no-score'}`}
           id={ID_RESULTADO}
           tabIndex={-1}
         >

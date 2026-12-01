@@ -424,6 +424,79 @@ describe('HeroAnalysisSection: resumo ao concluir', () => {
   });
 });
 
+describe('HeroAnalysisSection: entrada do resultado', () => {
+  const comCaptura = {
+    mobile: {
+      screenshot: 'data:image/jpeg;base64,/9j/4AAQ',
+      screenshotSize: null,
+      fetchedAt: '2026-11-14T12:00:00.000Z',
+    } as PageSpeedReport,
+  };
+  const comEntrada = (container: HTMLElement) =>
+    [...container.querySelectorAll('[class*="lp-entrada-"]')].map((el) => el.className);
+
+  test('ao concluir, resumo, captura e veredito recebem a classe de entrada', () => {
+    const { container } = renderizar(
+      'done',
+      resultado({ score: { value: 92, label: 'Bem resolvido' } }),
+      null,
+      comCaptura,
+    );
+
+    expect(container.querySelector('.lp-terminal-summary')).toHaveClass('lp-entrada-resumo');
+    expect(container.querySelector('.lp-device-screen img')).toHaveClass('lp-entrada-captura');
+    expect(container.querySelector('.lp-verdict')).toHaveClass('lp-entrada-veredito');
+    expect(comEntrada(container)).toHaveLength(3);
+  });
+
+  test('o aviso de análise incompleta entra junto com o veredito', () => {
+    const { container } = renderizar(
+      'done',
+      resultado({ coverage: { complete: false, missing: ['medição do Google (PageSpeed)'] } }),
+    );
+
+    expect(container.querySelector('.lp-incomplete')).toHaveClass('lp-entrada-veredito');
+    expect(container.querySelector('.lp-verdict')).toHaveClass('lp-entrada-veredito');
+  });
+
+  test('durante a análise, nada recebe classe de entrada', () => {
+    const { container } = renderizar('running', null, null, {
+      steps: [
+        {
+          id: 'pagespeed',
+          label: 'PageSpeed',
+          command: 'pagespeed exemplo.com.br',
+          status: 'running',
+          detail: null,
+          durationMs: null,
+        },
+      ],
+    });
+
+    expect(container.querySelector('.lp-device-loading')).not.toBeNull();
+    expect(comEntrada(container)).toEqual([]);
+  });
+
+  test('uma nova análise monta resumo, captura e veredito de novo, para a onda recomeçar', () => {
+    const concluida = propsDoHero(
+      'done',
+      resultado({ score: { value: 92, label: 'Bem resolvido' } }),
+      null,
+      comCaptura,
+    );
+    const { container, rerender } = render(<HeroAnalysisSection {...concluida} />);
+    const anteriores = [...container.querySelectorAll('[class*="lp-entrada-"]')];
+
+    rerender(<HeroAnalysisSection {...concluida} phase="running" result={null} counts={null} mobile={null} />);
+    expect(comEntrada(container)).toEqual([]);
+
+    rerender(<HeroAnalysisSection {...concluida} />);
+    const novos = [...container.querySelectorAll('[class*="lp-entrada-"]')];
+    expect(novos).toHaveLength(3);
+    expect(novos.some((el) => anteriores.includes(el))).toBe(false);
+  });
+});
+
 describe('HeroAnalysisSection: campo de endereço', () => {
   test('pede teclado de endereço no celular, sem correção e com "ir" no Enter', () => {
     renderizar('idle');
