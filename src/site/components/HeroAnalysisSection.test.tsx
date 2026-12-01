@@ -1,7 +1,7 @@
 import type React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
-import type { AuditResult, PageSpeedReport } from '../../lib/types';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { AuditResult, AuditStep, PageSpeedReport, StepStatus } from '../../lib/types';
 import type { AuditPhase } from '../../lib/useAudit';
 import { HeroAnalysisSection } from './HeroAnalysisSection';
 
@@ -24,31 +24,31 @@ const resultado = (parcial: Partial<AuditResult>): AuditResult => ({
 
 type Props = React.ComponentProps<typeof HeroAnalysisSection>;
 
-const renderizar = (
+const propsDoHero = (
   phase: AuditPhase,
   result: AuditResult | null = null,
   error: string | null = null,
   extra: Partial<Props> = {},
-) => {
-  const props: Props = {
-    phase,
-    steps: [],
-    result,
-    error,
-    domain: 'exemplo.com.br',
-    input: 'exemplo.com.br',
-    onInputChange: vi.fn(),
-    onSubmit: vi.fn(),
-    onAnalyze: vi.fn(),
-    inputRef: { current: null },
-    logRef: { current: null },
-    mobile: null,
-    deviceTime: '--:--',
-    counts: result ? { critical: 0, warning: 0, info: 0, good: 0 } : null,
-    ...extra,
-  };
-  return render(<HeroAnalysisSection {...props} />);
-};
+): Props => ({
+  phase,
+  steps: [],
+  result,
+  error,
+  domain: 'exemplo.com.br',
+  input: 'exemplo.com.br',
+  onInputChange: vi.fn(),
+  onSubmit: vi.fn(),
+  onAnalyze: vi.fn(),
+  inputRef: { current: null },
+  logRef: { current: null },
+  mobile: null,
+  deviceTime: '--:--',
+  counts: result ? { critical: 0, warning: 0, info: 0, good: 0 } : null,
+  ...extra,
+});
+
+const renderizar = (...args: Parameters<typeof propsDoHero>) =>
+  render(<HeroAnalysisSection {...propsDoHero(...args)} />);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -148,6 +148,102 @@ describe('HeroAnalysisSection: terminal', () => {
     const { container } = renderizar('running', null, null, { domain: dominio });
 
     expect(container.querySelector('.lp-terminal-title')).toHaveAttribute('title', dominio);
+  });
+});
+
+describe('HeroAnalysisSection: tempo da etapa em execução', () => {
+  const etapas = (pagespeed: StepStatus, durationMs: number | null = null): AuditStep[] => [
+    {
+      id: 'dns',
+      label: 'DNS',
+      command: 'dig exemplo.com.br',
+      status: pagespeed === 'pending' ? 'running' : 'done',
+      detail: null,
+      durationMs: pagespeed === 'pending' ? null : 8,
+    },
+    {
+      id: 'pagespeed',
+      label: 'PageSpeed',
+      command: 'pagespeed exemplo.com.br',
+      status: pagespeed,
+      detail: null,
+      durationMs,
+    },
+  ];
+
+  const tempoDoPageSpeed = () => screen.getAllByRole('listitem')[1]?.querySelector('.lp-log-time')?.textContent;
+
+  const passar = (ms: number) => {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('mostra os segundos a partir de 5 s e troca pela duração final quando a etapa termina', () => {
+    const { rerender } = renderizar('running', null, null, { steps: etapas('running') });
+
+    passar(4999);
+    expect(tempoDoPageSpeed()).toBe('');
+
+    passar(1);
+    expect(tempoDoPageSpeed()).toBe('5 s');
+
+    passar(7000);
+    expect(tempoDoPageSpeed()).toBe('12 s');
+
+    rerender(
+      <HeroAnalysisSection
+        {...propsDoHero('running')}
+        steps={etapas('done', 12_340)}
+      />,
+    );
+    expect(tempoDoPageSpeed()).toBe('12.34 s');
+    expect(screen.queryByText('12 s')).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test('o contador fica fora das regiões anunciadas e não muda o anúncio', () => {
+    renderizar('running', null, null, { steps: etapas('running') });
+
+    passar(6000);
+
+    const contador = screen.getByText('6 s');
+    expect(contador.closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent(/^Análise de exemplo\.com\.br iniciada\.$/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/^$/);
+  });
+
+  test('uma segunda análise começa o contador do zero', () => {
+    const { rerender } = renderizar('running', null, null, { steps: etapas('running') });
+    passar(9000);
+    rerender(<HeroAnalysisSection {...propsDoHero('done')} steps={etapas('done', 9_040)} />);
+
+    rerender(<HeroAnalysisSection {...propsDoHero('running')} steps={etapas('pending')} />);
+    rerender(<HeroAnalysisSection {...propsDoHero('running')} steps={etapas('running')} />);
+    expect(tempoDoPageSpeed()).toBe('');
+
+    passar(4000);
+    expect(tempoDoPageSpeed()).toBe('');
+
+    passar(1000);
+    expect(tempoDoPageSpeed()).toBe('5 s');
+  });
+
+  test('para de contar quando o terminal sai da tela', () => {
+    const { unmount } = renderizar('running', null, null, { steps: etapas('running') });
+    expect(vi.getTimerCount()).toBe(1);
+
+    unmount();
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

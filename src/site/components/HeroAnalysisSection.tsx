@@ -2,7 +2,6 @@ import { countWhatsAppClick } from '../../lib/analytics';
 import React from 'react';
 import { rotuloDaContagem } from '../../lib/achados';
 import { CASE_STUDIES, CONTACT, PROFILE } from '../../lib/config';
-import { formatMs } from '../../lib/format';
 import { auditWhatsAppUrl, semSiteWhatsAppUrl } from '../../lib/message';
 import { googleIndexUrl } from '../../lib/dominio';
 import type { AuditResult, AuditStep, PageSpeedReport, Severity } from '../../lib/types';
@@ -11,6 +10,7 @@ import { AnuncioDaAuditoria } from './AnuncioDaAuditoria';
 import { DeviceStatusBar } from './DeviceStatusBar';
 import { ID_RESULTADO, ResumoDoTerminal } from './ResumoDoTerminal';
 import { StatusGlyph } from './StatusGlyph';
+import { TempoDaEtapa } from './TempoDaEtapa';
 
 const SCREENSHOT_PREFIXES = ['data:image/jpeg', 'data:image/webp'];
 const comScreenshot = (mobile: PageSpeedReport | null): mobile is PageSpeedReport & { screenshot: string } =>
@@ -166,9 +166,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
                     <div className="lp-log-head">
                       <StatusGlyph status={step.status} />
                       <code>{step.command}</code>
-                      {step.durationMs !== null && (
-                        <span className="lp-log-time">{formatMs(step.durationMs)}</span>
-                      )}
+                      <TempoDaEtapa status={step.status} durationMs={step.durationMs} />
                     </div>
                     {step.detail && <div className="lp-log-detail">{step.detail}</div>}
                   </li>

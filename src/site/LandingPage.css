@@ -616,8 +616,11 @@
 
 .lp-log-time {
   margin-left: auto;
+  min-width: 7ch;
+  text-align: right;
   color: var(--ink-faint);
   font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .lp-log-detail {
@@ -640,6 +643,7 @@
 
 .lp-glyph.running {
   color: var(--amber);
+  animation: lp-pulse 1.1s ease-in-out infinite;
 }
 
 .lp-glyph.done {
@@ -2796,7 +2800,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lp-pulse,
-  .lp-device-loading span {
+  .lp-device-loading span,
+  .lp-glyph.running {
     animation: none;
   }
 }
