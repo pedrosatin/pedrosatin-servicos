@@ -62,6 +62,18 @@ describe('dominio', () => {
       expect(isValidDomain('ex ample.com')).toBe(false);
       expect(isValidDomain('example..com')).toBe(false);
     });
+
+    it('aceita os limites do DNS: 63 caracteres por rótulo e 253 no total', () => {
+      const rotulo = (tamanho: number) => 'a'.repeat(tamanho);
+      expect(isValidDomain(`${rotulo(63)}.com.br`)).toBe(true);
+      expect(isValidDomain([rotulo(63), rotulo(63), rotulo(63), rotulo(61)].join('.'))).toBe(true);
+    });
+
+    it('recusa rótulo de 64 caracteres e domínio de 254', () => {
+      const rotulo = (tamanho: number) => 'a'.repeat(tamanho);
+      expect(isValidDomain(`${rotulo(64)}.com.br`)).toBe(false);
+      expect(isValidDomain([rotulo(63), rotulo(63), rotulo(63), rotulo(62)].join('.'))).toBe(false);
+    });
   });
 
   describe('getApexDomain', () => {

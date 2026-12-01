@@ -8,6 +8,7 @@ import {
   fetchRegistration,
 } from './sources';
 import { avisoDeRedeSocial, isValidDomain, normalizeDomain } from './dominio';
+import { plural } from './format';
 import type { AuditResult, AuditStep } from './types';
 
 export const createSteps = (domain: string): AuditStep[] => [
@@ -121,7 +122,7 @@ export const runAudit = async (
     () => fetchDns(domain),
     (dns) =>
       dns.resolves
-        ? `${dns.a.length} registro(s) A${dns.hosting ? ` · ${dns.hosting}` : ''}${dns.mx.length ? ` · ${dns.mx.length} MX` : ' · sem MX'}`
+        ? `${dns.a.length} ${plural(dns.a.length, 'registro A', 'registros A')}${dns.hosting ? ` · ${dns.hosting}` : ''}${dns.mx.length ? ` · ${dns.mx.length} MX` : ' · sem MX'}`
         : 'O domínio não resolve para nenhum endereço IP.',
     onStep,
   );

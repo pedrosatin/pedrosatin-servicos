@@ -1,6 +1,6 @@
 import React from 'react';
 import { DOMAIN_EXTENSIONS, REGISTRO_BR_URL } from '../../lib/config';
-import { formatDate } from '../../lib/format';
+import { formatDate, plural } from '../../lib/format';
 import type { DomainRegistration } from '../../lib/types';
 import { FactList } from './FactList';
 import { RotuloDaSecao } from './RotuloDaSecao';
@@ -64,7 +64,9 @@ export const DomainSection: React.FC<DomainSectionProps> = ({
               <dd>
                 {formatDate(registration.expiresAt)}
                 {registration.daysToExpire !== null && (
-                  <span> ({registration.daysToExpire} dias)</span>
+                  <span>
+                    {' '}({registration.daysToExpire} {plural(registration.daysToExpire, 'dia', 'dias')})
+                  </span>
                 )}
               </dd>
             </div>

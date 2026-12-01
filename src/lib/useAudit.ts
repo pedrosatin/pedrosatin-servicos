@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { AuditOptions } from './audit';
 import { normalizeDomain } from './dominio';
+import { carregarAuditoria } from './fonteDaAuditoria';
 import type { AuditResult, AuditStep } from './types';
 
 export type AuditPhase = 'idle' | 'running' | 'done' | 'error';
@@ -37,7 +38,7 @@ export const useAudit = (options: AuditOptions = {}): UseAuditReturn => {
     setResult(null);
 
     try {
-      const { createSteps, runAudit } = await import('./audit');
+      const { createSteps, runAudit } = await carregarAuditoria();
 
       if (runId.current !== current) return null;
       setSteps(createSteps(target));

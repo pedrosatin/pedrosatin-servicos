@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { countBySeverity, groupByArea } from './achados';
+import { countBySeverity, groupByArea, rotuloDaContagem } from './achados';
 import type { Finding } from './types';
 
 describe('countBySeverity', () => {
@@ -79,5 +79,16 @@ describe('groupByArea', () => {
       ['2', '5'],
       ['4'],
     ]);
+  });
+});
+
+describe('rotuloDaContagem', () => {
+  it.each([
+    ['critical', ['críticos', 'crítico', 'críticos']],
+    ['info', ['observações', 'observação', 'observações']],
+    ['good', ['já corretos', 'já correto', 'já corretos']],
+    ['warning', ['a corrigir', 'a corrigir', 'a corrigir']],
+  ] as const)('%s em 0, 1 e 2', (severidade, rotulos) => {
+    expect([0, 1, 2].map((n) => rotuloDaContagem(severidade, n))).toEqual(rotulos);
   });
 });

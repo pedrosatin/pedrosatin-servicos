@@ -1,5 +1,6 @@
 
-import type { Finding } from './types';
+import { plural } from './format';
+import type { Finding, Severity } from './types';
 
 export const AREA_LABELS: Record<Finding['area'], string> = {
   indexacao: 'Indexação no Google',
@@ -9,6 +10,16 @@ export const AREA_LABELS: Record<Finding['area'], string> = {
   dominio: 'Domínio',
   conteudo: 'Conteúdo',
 };
+
+const ROTULOS_DAS_CONTAGENS: Record<Severity, readonly [string, string]> = {
+  critical: ['crítico', 'críticos'],
+  warning: ['a corrigir', 'a corrigir'],
+  info: ['observação', 'observações'],
+  good: ['já correto', 'já corretos'],
+};
+
+export const rotuloDaContagem = (severidade: Severity, quantidade: number): string =>
+  plural(quantidade, ...ROTULOS_DAS_CONTAGENS[severidade]);
 
 export const countBySeverity = (findings: Finding[]) => {
   return findings.reduce(

@@ -120,7 +120,7 @@ describe('HeroAnalysisSection: terminal', () => {
           label: 'DNS',
           command: 'dig exemplo.com.br',
           status: 'done',
-          detail: '1 registro(s) A',
+          detail: '1 registro A',
           durationMs: 8,
         },
         {
@@ -137,10 +137,38 @@ describe('HeroAnalysisSection: terminal', () => {
     const linhas = screen.getAllByRole('listitem');
     expect(linhas).toHaveLength(2);
     expect(linhas[0]).toHaveTextContent('dig exemplo.com.br');
-    expect(linhas[0]).toHaveTextContent('1 registro(s) A');
+    expect(linhas[0]).toHaveTextContent('1 registro A');
     expect(linhas[1]).toHaveTextContent('pagespeed exemplo.com.br');
     expect(linhas[1]?.querySelector('.lp-log-detail')).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent('Análise de exemplo.com.br iniciada.');
+  });
+
+  test('a barra leva o domínio completo em title, para quando o título for cortado', () => {
+    const dominio = 'clinicaodontologicadrafernandaalbuquerque.com.br';
+    const { container } = renderizar('running', null, null, { domain: dominio });
+
+    expect(container.querySelector('.lp-terminal-title')).toHaveAttribute('title', dominio);
+  });
+});
+
+describe('HeroAnalysisSection: contagens do veredito', () => {
+  const contagens = (container: HTMLElement) =>
+    [...container.querySelectorAll('.lp-count')].map((contagem) =>
+      [...contagem.children].map((parte) => parte.textContent).join(' '),
+    );
+
+  test('com contagens em 1, usa o singular', () => {
+    const { container } = renderizar('done', resultado({}), null, {
+      counts: { critical: 1, warning: 1, info: 1, good: 1 },
+    });
+
+    expect(contagens(container)).toEqual(['1 crítico', '1 a corrigir', '1 observação', '1 já correto']);
+  });
+
+  test('com zero, mantém o plural', () => {
+    const { container } = renderizar('done', resultado({}));
+
+    expect(contagens(container)).toEqual(['0 críticos', '0 a corrigir', '0 observações', '0 já corretos']);
   });
 });
 

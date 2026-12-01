@@ -3,6 +3,7 @@ import {
   formatMs,
   formatBytes,
   formatDate,
+  plural,
 } from './format';
 
 describe('formatMs', () => {
@@ -69,5 +70,11 @@ describe('formatDate', () => {
   it('formats midday UTC ISO strings without flipping the calendar day', () => {
     expect(formatDate('2023-10-15T12:00:00Z')).toBe('15/10/2023');
     expect(formatDate('2024-02-29T12:00:00Z')).toBe('29/02/2024');
+  });
+});
+
+describe('plural', () => {
+  it('usa o singular só para 1 e o plural no zero e acima de 1', () => {
+    expect([0, 1, 2].map((n) => plural(n, 'dia', 'dias'))).toEqual(['dias', 'dia', 'dias']);
   });
 });
