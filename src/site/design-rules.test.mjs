@@ -205,7 +205,7 @@ function longDurations(css) {
   const toMs = (amount, unit) => Number(amount) * (unit === 's' ? 1000 : 1);
   const time = /(?<![\w.-])(\d*\.?\d+)(ms|s)\b/;
   return ruleDeclarations(css, ({ property }) =>
-    /^(?:transition|animation)$/.test(property),
+    /^(?:transition|animation)(?:-duration)?$/.test(property),
   ).flatMap(({ rule, declaration }) =>
     splitList(declaration.value)
       .filter((part) => !/\binfinite\b/.test(part))
@@ -303,6 +303,8 @@ test('reconhece cada violação numa amostra, para a regra não apodrecer em sil
   expect(hasSelector('.a b { color: red; }')).toEqual([]);
   expect(longDurations('.a { transition: opacity 301ms; }')).toHaveLength(1);
   expect(longDurations('.a { animation: x 0.5s ease-out both; }')).toHaveLength(1);
+  expect(longDurations('.a { transition-duration: 500ms; }')).toHaveLength(1);
+  expect(longDurations('.a { animation-duration: 2s; }')).toHaveLength(1);
   expect(longDurations('.a { transition: opacity 300ms, color 1s; }')).toHaveLength(1);
   expect(longDurations('.a { animation: x 2.4s ease-in-out infinite; }')).toEqual([]);
   expect(longDurations('.a { transition: opacity var(--dur-ui) var(--ease-out); }')).toEqual([]);
@@ -407,7 +409,7 @@ test('o código não usa o atributo style, que a CSP do HTML embutido não deixa
 
 test('todo input e textarea declara name', () => {
   const tags = sourceFiles().flatMap(({ path, code }) =>
-    [...code.matchAll(/<(?:input|textarea)\b[\s\S]*?\/>/g)].map(([tag]) => ({ path, tag })),
+    [...code.matchAll(/<(?:input|textarea)\b[\s\S]*?(?:\/>|<\/textarea>)/g)].map(([tag]) => ({ path, tag })),
   );
   expect(tags.length).toBeGreaterThanOrEqual(5);
   expect(tags.filter(({ tag }) => !/\bname=/.test(tag)).map(({ path }) => path)).toEqual([]);
