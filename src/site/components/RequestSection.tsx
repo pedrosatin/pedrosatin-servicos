@@ -50,6 +50,7 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
                     <span>Nome</span>
                     <input
                       id={ID_CAMPO_NOME}
+                      name="nome"
                       value={briefing.name}
                       onChange={(event) => onChange({ ...briefing, name: event.target.value })}
                       placeholder="como devo te chamar"
@@ -59,11 +60,13 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
                   <label className="lp-field">
                     <span>Atividade ou projeto</span>
                     <input
+                      name="atividade"
                       value={briefing.activity}
                       onChange={(event) =>
                         onChange({ ...briefing, activity: event.target.value })
                       }
                       placeholder="app feito com IA, sistema, clínica, loja virtual"
+                      autoComplete="off"
                     />
                   </label>
                 </div>
@@ -101,20 +104,27 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
                 <label className="lp-field">
                   <span>Link do projeto ou site atual (opcional)</span>
                   <input
+                    name="link"
                     value={briefing.currentSite}
                     onChange={(event) =>
                       onChange({ ...briefing, currentSite: event.target.value })
                     }
                     placeholder="seusite.com.br, link do Lovable/v0/Bolt ou deixe em branco"
+                    inputMode="url"
+                    autoCapitalize="off"
+                    autoCorrect="off"
                     spellCheck={false}
+                    autoComplete="url"
                   />
                 </label>
                 <label className="lp-field">
                   <span>Algo que eu deva saber antes</span>
                   <textarea
+                    name="notas"
                     value={briefing.notes}
                     onChange={(event) => onChange({ ...briefing, notes: event.target.value })}
                     placeholder="ferramenta usada (Cursor, Lovable, v0, Bolt), erros encontrados, integrações necessárias"
+                    autoComplete="off"
                     rows={3}
                   />
                 </label>

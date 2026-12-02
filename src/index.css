@@ -18,6 +18,8 @@ html {
   scroll-behavior: smooth;
   scroll-padding-top: var(--lp-header-h, 72px);
   color-scheme: dark;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

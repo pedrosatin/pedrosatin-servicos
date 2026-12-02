@@ -34,6 +34,7 @@
   font-family: var(--sans);
   line-height: 1.62;
   min-height: 100vh;
+  min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -277,6 +278,17 @@
   transform: translateY(-4.75px) rotate(-45deg);
 }
 
+.lp-btn,
+.lp-prompt-run,
+.lp-presets button,
+.lp-need,
+.lp-work-actions button {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
 .lp-btn {
   display: inline-flex;
   align-items: center;
@@ -290,8 +302,21 @@
   text-decoration: none;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: background var(--dur-hover), border-color var(--dur-hover), color var(--dur-hover);
+  transition:
+    background var(--dur-hover),
+    border-color var(--dur-hover),
+    color var(--dur-hover),
+    transform 100ms var(--ease-out);
   white-space: nowrap;
+}
+
+.lp-btn:active:not(:disabled):not(.disabled) {
+  transform: scale(0.97);
+  transition:
+    background var(--dur-hover),
+    border-color var(--dur-hover),
+    color var(--dur-hover),
+    transform var(--dur-press) var(--ease-out);
 }
 
 .lp-btn-solid {
@@ -541,7 +566,12 @@
   font-family: var(--mono);
   font-size: 0.76rem;
   cursor: pointer;
-  transition: background var(--dur-hover);
+  transition: background var(--dur-hover), transform 100ms var(--ease-out);
+}
+
+.lp-prompt-run:active:not(:disabled) {
+  transform: scale(0.97);
+  transition: background var(--dur-hover), transform var(--dur-press) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -577,6 +607,12 @@
   font-family: var(--mono);
   font-size: 0.75rem;
   cursor: pointer;
+  transition: transform 100ms var(--ease-out);
+}
+
+.lp-presets button:active:not(:disabled) {
+  transform: scale(0.97);
+  transition: transform var(--dur-press) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1831,7 +1867,12 @@
   font-family: var(--mono);
   font-size: 0.74rem;
   cursor: pointer;
-  transition: background var(--dur-hover);
+  transition: background var(--dur-hover), transform 100ms var(--ease-out);
+}
+
+.lp-work-actions button:active:not(:disabled) {
+  transform: scale(0.97);
+  transition: background var(--dur-hover), transform var(--dur-press) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1955,7 +1996,20 @@
   padding: 0.45rem 0.8rem;
   cursor: pointer;
   text-align: left;
-  transition: border-color var(--dur-hover), color var(--dur-hover), background var(--dur-hover);
+  transition:
+    border-color var(--dur-hover),
+    color var(--dur-hover),
+    background var(--dur-hover),
+    transform 100ms var(--ease-out);
+}
+
+.lp-need:active:not(:disabled) {
+  transform: scale(0.97);
+  transition:
+    border-color var(--dur-hover),
+    color var(--dur-hover),
+    background var(--dur-hover),
+    transform var(--dur-press) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -2645,6 +2699,14 @@
   }
 }
 
+@media (pointer: coarse) {
+  .lp-prompt-input,
+  .lp-field input,
+  .lp-field textarea {
+    font-size: 16px;
+  }
+}
+
 @media (max-width: 680px) {
   .lp-footer-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -2854,5 +2916,14 @@
   .lp-entrada-captura,
   .lp-entrada-veredito {
     animation: lp-entrada-opacidade var(--dur-entrada) var(--ease-out) both;
+  }
+
+  .lp-btn:active:not(:disabled):not(.disabled),
+  .lp-prompt-run:active:not(:disabled),
+  .lp-presets button:active:not(:disabled),
+  .lp-need:active:not(:disabled),
+  .lp-work-actions button:active:not(:disabled) {
+    transform: none;
+    opacity: 0.85;
   }
 }
