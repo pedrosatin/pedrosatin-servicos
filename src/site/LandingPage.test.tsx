@@ -173,7 +173,8 @@ describe('LandingPage', () => {
 
   test('o primeiro elemento focável é o link de pular, e ele põe o foco no campo', () => {
     vi.spyOn(useAudit, 'useAudit').mockImplementation(useMockAudit);
-    Element.prototype.scrollIntoView = vi.fn();
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
     const { container } = render(<LandingPage />);
 
     const primeiro = container.querySelector('a[href], button, input, textarea, summary');
@@ -182,9 +183,24 @@ describe('LandingPage', () => {
 
     fireEvent.click(primeiro as HTMLElement);
 
+    expect(rolar).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
     expect(document.activeElement).toBe(
       screen.getByRole('textbox', { name: /Endereço do site a analisar/i }),
     );
+  });
+
+  test('ativa o pulso da barra de status durante a análise e para ao concluir', async () => {
+    vi.mocked(sources.fetchPageSpeed).mockResolvedValue(criarPageSpeed('desktop'));
+    vi.spyOn(useAudit, 'useAudit').mockImplementation(useMockAudit);
+    const { container } = render(<LandingPage />);
+    const ponto = () => container.querySelector('.lp-pulse');
+
+    expect(ponto()).not.toHaveClass('is-running');
+
+    executarAnalise('example.com');
+    expect(ponto()).toHaveClass('is-running');
+
+    await waitFor(() => expect(ponto()).not.toHaveClass('is-running'));
   });
 
   test('o HTML pré-renderizado já traz as regiões de status e de alerta, vazias, e os 9 rótulos iniciais', () => {

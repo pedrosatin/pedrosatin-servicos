@@ -24,8 +24,8 @@ const medirComputador = (domain: string): Promise<PageSpeedReport> | null => {
   return medicao;
 };
 
-const rolarAteAnalise = (): void => {
-  document.getElementById('analise')?.scrollIntoView({ behavior: comportamentoDaRolagem(), block: 'start' });
+const rolarAteAnalise = (behavior: ScrollBehavior = comportamentoDaRolagem()): void => {
+  document.getElementById('analise')?.scrollIntoView({ behavior, block: 'start' });
 };
 
 const focarCampo = (campo: HTMLInputElement | null): void => {
@@ -110,7 +110,7 @@ export const useAnaliseDaLanding = () => {
 
   const pularParaAnalise = (event: React.MouseEvent): void => {
     event.preventDefault();
-    rolarAteAnalise();
+    rolarAteAnalise('instant');
     focarCampo(inputRef.current);
   };
 

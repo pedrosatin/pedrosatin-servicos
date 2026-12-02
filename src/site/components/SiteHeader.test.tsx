@@ -31,6 +31,22 @@ describe('SiteHeader', () => {
     expect(container.querySelector('.lp-statusbar')).not.toHaveTextContent('operante');
   });
 
+  test('pulsa o ponto da barra de status só enquanto a análise está rodando', () => {
+    const { container, rerender } = render(<SiteHeader phase="idle" result={null} domain="" />);
+    const ponto = () => container.querySelector('.lp-pulse');
+
+    expect(ponto()).not.toHaveClass('is-running');
+
+    rerender(<SiteHeader phase="running" result={null} domain="example.com" />);
+    expect(ponto()).toHaveClass('is-running');
+
+    rerender(<SiteHeader phase="done" result={null} domain="example.com" />);
+    expect(ponto()).not.toHaveClass('is-running');
+
+    rerender(<SiteHeader phase="error" result={null} domain="example.com" />);
+    expect(ponto()).not.toHaveClass('is-running');
+  });
+
   test('alterna aria-expanded e controla o painel pelo mesmo id em aria-controls', () => {
     const { container } = render(<SiteHeader result={null} domain="" />);
     const botao = obterBotaoMenu();
