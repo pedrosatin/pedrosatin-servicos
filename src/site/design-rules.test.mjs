@@ -293,6 +293,7 @@ function coarseSixteen(css) {
 
 const touchControls = [
   '.lp-btn',
+  '.lp-need',
   '.lp-prompt-input',
   '.lp-prompt-run',
   '.lp-presets button',
@@ -312,7 +313,11 @@ function coarseTouchTargets(css) {
 
 function touchControlsBelow44(css) {
   return ruleDeclarations(css, ({ property }) => property === 'min-height')
-    .filter(({ rule }) => splitList(rule.selector).some((part) => touchControls.includes(part)))
+    .filter(({ rule }) =>
+      splitList(rule.selector).some((part) =>
+        touchControls.some((control) => part === control || part.endsWith(` ${control}`)),
+      ),
+    )
     .filter(({ declaration }) => {
       const px = declaration.value.match(/^(\d*\.?\d+)px$/);
       return px && Number(px[1]) < 44;
@@ -449,6 +454,9 @@ test('reconhece cada violação numa amostra, para a regra não apodrecer em sil
     touchControlsBelow44('@media (max-width: 560px) { .lp-btn { min-height: 40px; } }'),
   ).toHaveLength(1);
   expect(touchControlsBelow44('.lp-prompt-run { min-height: 43.5px; }')).toHaveLength(1);
+  expect(
+    touchControlsBelow44('@media (max-width: 560px) { .lp-header-actions .lp-btn { min-height: 40px; } }'),
+  ).toHaveLength(1);
   expect(
     touchControlsBelow44('.lp-btn { min-height: 44px; } .outro { min-height: 20px; }'),
   ).toEqual([]);
