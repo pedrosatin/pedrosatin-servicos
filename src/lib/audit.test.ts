@@ -99,6 +99,39 @@ describe('audit', () => {
     vi.spyOn(sources, 'fetchPageSpeed').mockResolvedValue(mockPageSpeed);
   };
 
+  it.each([
+    [['192.0.2.1'], '1 registro A'],
+    [['192.0.2.1', '192.0.2.2'], '2 registros A'],
+  ])('o detalhe do DNS com %j diz "%s"', async (a, esperado) => {
+    vi.spyOn(sources, 'fetchDns').mockResolvedValue({
+      domain: 'example.com',
+      resolves: true,
+      a,
+      aaaa: [],
+      ns: [],
+      mx: [],
+      txt: [],
+      cname: [],
+      hosting: null,
+      dnsProvider: null,
+    });
+    vi.spyOn(sources, 'fetchEmailAuth').mockResolvedValue({
+      hasMx: false,
+      mxProvider: null,
+      spf: null,
+      dmarc: null,
+      dmarcPolicy: null,
+    });
+    mockResolvedValues();
+    const onStep = vi.fn();
+
+    await runAudit('example.com', { onStep });
+
+    expect(onStep).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'dns', status: 'done', detail: `${esperado} · sem MX` }),
+    );
+  });
+
   it('should handle Error instances in runStep catch block', async () => {
     vi.spyOn(sources, 'fetchDns').mockRejectedValue(new Error('DNS fetch failed'));
     mockResolvedValues();

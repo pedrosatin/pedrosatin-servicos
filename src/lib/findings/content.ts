@@ -1,5 +1,5 @@
 import type { AuditResult, Finding, ContentReport, HtmlReport } from "../types";
-import { formatBytes } from "../format";
+import { formatBytes, plural } from "../format";
 
 const LIMITE_LEITURA_HTML = 3_000_000;
 
@@ -76,12 +76,13 @@ const checkSitemap = (
         "O sitemap é como o Google descobre páginas que não estão linkadas na home. Sem ele, partes do site podem nunca ser rastreadas.",
     };
   }
+  const urlCount = content.sitemap.urlCount ?? 0;
   return {
     id: "sitemap-ok",
     area: "indexacao",
     severity: "good",
     title: "Sitemap publicado",
-    evidence: `${content.sitemap.url} lista ${content.sitemap.urlCount ?? 0} ${content.sitemap.isIndex ? "sitemaps" : "endereços"}.`,
+    evidence: `${content.sitemap.url} lista ${urlCount} ${content.sitemap.isIndex ? plural(urlCount, "sitemap", "sitemaps") : plural(urlCount, "endereço", "endereços")}.`,
     action: "Nada a fazer neste ponto.",
   };
 };
@@ -288,7 +289,7 @@ const checkAssets = (html: HtmlReport | null): Finding[] => {
       id: "imagens-sem-alt",
       area: "conteudo",
       severity: "info",
-      title: `${html.images.withoutAlt} de ${html.images.total} imagens sem texto alternativo`,
+      title: `${html.images.withoutAlt} de ${html.images.total} ${plural(html.images.total, "imagem", "imagens")} sem texto alternativo`,
       evidence: "Imagens sem atributo alt no HTML.",
       action:
         "O texto alternativo é o que leitores de tela anunciam e o que permite a imagem aparecer na busca do Google.",
@@ -300,7 +301,7 @@ const checkAssets = (html: HtmlReport | null): Finding[] => {
       id: "imagens-sem-dimensao",
       area: "desempenho",
       severity: "warning",
-      title: `${html.images.withoutDimensions} imagens sem largura e altura definidas`,
+      title: `${html.images.withoutDimensions} ${plural(html.images.withoutDimensions, "imagem", "imagens")} sem largura e altura definidas`,
       evidence: "Imagens sem os atributos width e height.",
       action:
         'O navegador não reserva o espaço e a página "pula" enquanto carrega, o que faz o visitante clicar no lugar errado.',
@@ -312,8 +313,8 @@ const checkAssets = (html: HtmlReport | null): Finding[] => {
       id: "scripts-bloqueantes",
       area: "desempenho",
       severity: html.scripts.blocking > 3 ? "warning" : "info",
-      title: `${html.scripts.blocking} scripts travam a exibição da página`,
-      evidence: `${html.scripts.total} scripts no total, ${html.scripts.external} externos, ${html.scripts.blocking} sem async nem defer.`,
+      title: `${html.scripts.blocking} ${plural(html.scripts.blocking, "script trava", "scripts travam")} a exibição da página`,
+      evidence: `${html.scripts.total} ${plural(html.scripts.total, "script", "scripts")} no total, ${html.scripts.external} ${plural(html.scripts.external, "externo", "externos")}, ${html.scripts.blocking} sem async nem defer.`,
       action:
         "Cada um precisa ser baixado e executado antes de o conteúdo aparecer. Marcar como defer costuma resolver.",
     });

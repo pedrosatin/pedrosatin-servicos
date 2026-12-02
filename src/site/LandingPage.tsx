@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import React, { Suspense, lazy, useMemo } from 'react';
+import { dadosDeDev } from '../lib/fonteDaAuditoria';
 import { buildStructuredData } from '../lib/structuredData';
 import './LandingPage.css';
 import { CompareSection, FindingsSection } from './deferredSections';
@@ -20,6 +21,8 @@ import { secoesVisiveis } from './secoesDaPagina';
 import { useAnaliseDaLanding } from './useAnaliseDaLanding';
 import { useBriefing } from './useBriefing';
 import { useHoraDoAparelho } from './useHoraDoAparelho';
+
+const SeletorDeDados = import.meta.env.DEV ? lazy(() => import('../dev/SeletorDeDados')) : null;
 
 export const LandingPage: React.FC = () => {
   const {
@@ -119,6 +122,12 @@ export const LandingPage: React.FC = () => {
       </SecoesVisiveisContext.Provider>
 
       <Footer fundoAlternado={rodapeAlternado} />
+
+      {SeletorDeDados && dadosDeDev() !== null && (
+        <Suspense fallback={null}>
+          <SeletorDeDados onAnalisar={runFor} />
+        </Suspense>
+      )}
 
       <script
         type="application/ld+json"

@@ -1,5 +1,5 @@
 import type { AuditResult, DnsReport, DomainRegistration, EmailAuthReport, Finding } from '../types';
-import { formatDate } from '../format';
+import { formatDate, plural } from '../format';
 
 const checkRegistrationExpiry = (registration: DomainRegistration): Finding | undefined => {
   const days = registration.daysToExpire;
@@ -9,7 +9,7 @@ const checkRegistrationExpiry = (registration: DomainRegistration): Finding | un
       area: 'dominio',
       severity: 'critical',
       title: 'O registro do domínio está vencido',
-      evidence: `Vencimento em ${formatDate(registration.expiresAt)}, há ${Math.abs(days)} dias.`,
+      evidence: `Vencimento em ${formatDate(registration.expiresAt)}, há ${Math.abs(days)} ${plural(Math.abs(days), 'dia', 'dias')}.`,
       action: 'Domínio vencido pode ser liberado para terceiros. É o item mais urgente da lista.',
     };
   }
@@ -18,7 +18,7 @@ const checkRegistrationExpiry = (registration: DomainRegistration): Finding | un
       id: 'dominio-vencendo',
       area: 'dominio',
       severity: 'critical',
-      title: `O domínio vence em ${days} dias`,
+      title: `O domínio vence em ${days} ${plural(days, 'dia', 'dias')}`,
       evidence: `Registro válido até ${formatDate(registration.expiresAt)}, segundo ${registration.source === 'registro.br' ? 'o Registro.br' : 'a consulta RDAP oficial'}.`,
       action: 'Site e e-mails param no dia do vencimento. A renovação é feita direto no registrador.',
     };
@@ -28,7 +28,7 @@ const checkRegistrationExpiry = (registration: DomainRegistration): Finding | un
       id: 'dominio-renovacao-proxima',
       area: 'dominio',
       severity: 'warning',
-      title: `Renovação do domínio em ${days} dias`,
+      title: `Renovação do domínio em ${days} ${plural(days, 'dia', 'dias')}`,
       evidence: `Registro válido até ${formatDate(registration.expiresAt)}.`,
       action: 'Vale conferir se o cartão cadastrado no registrador continua válido.',
     };
@@ -39,7 +39,7 @@ const checkRegistrationExpiry = (registration: DomainRegistration): Finding | un
       area: 'dominio',
       severity: 'good',
       title: 'Registro do domínio em dia',
-      evidence: `Válido até ${formatDate(registration.expiresAt)} (${days} dias), registrado em ${formatDate(registration.registeredAt)}.`,
+      evidence: `Válido até ${formatDate(registration.expiresAt)} (${days} ${plural(days, 'dia', 'dias')}), registrado em ${formatDate(registration.registeredAt)}.`,
       action: 'Nada a fazer neste ponto.',
     };
   }

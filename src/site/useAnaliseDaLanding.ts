@@ -7,6 +7,7 @@ import {
   isValidDomain,
   normalizeDomain,
 } from '../lib/dominio';
+import { carregarFontes } from '../lib/fonteDaAuditoria';
 import { comportamentoDaRolagem } from '../lib/rolagem';
 import type { PageSpeedReport } from '../lib/types';
 import { useAudit } from '../lib/useAudit';
@@ -16,7 +17,7 @@ export type DesktopState = 'idle' | 'loading' | 'failed';
 
 const medirComputador = (domain: string): Promise<PageSpeedReport> | null => {
   if (!isValidDomain(domain)) return null;
-  const medicao = import('../lib/sources').then((modulo) =>
+  const medicao = carregarFontes().then((modulo) =>
     modulo.fetchPageSpeed(domain, 'desktop'),
   );
   medicao.catch(() => undefined);

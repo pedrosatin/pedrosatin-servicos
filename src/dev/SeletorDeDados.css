@@ -1,0 +1,31 @@
+.dev-dados {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  z-index: 1000;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #d1d5db;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  font: 500 12px/1 system-ui, sans-serif;
+  transform: translateX(-50%);
+}
+
+.dev-dados button {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #374151;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dev-dados button[aria-pressed='true'] {
+  background: #fff;
+  color: #111827;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}

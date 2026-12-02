@@ -77,6 +77,36 @@ describe('buildContentFindings', () => {
     );
   });
 
+  it('flexiona a contagem do sitemap em 1', () => {
+    const result = {
+      content: {
+        sitemap: { found: true, url: 'https://example.com/sitemap.xml', urlCount: 1, isIndex: false },
+      },
+    } as unknown as AuditResult;
+
+    expect(buildContentFindings(result)).toContainEqual(
+      expect.objectContaining({ id: 'sitemap-ok', evidence: 'https://example.com/sitemap.xml lista 1 endereço.' })
+    );
+  });
+
+  it('flexiona imagens e scripts quando a contagem é 1', () => {
+    const result = {
+      content: {
+        sitemap: { found: true },
+        html: { h1: ['A'], jsonLdTypes: [], images: { total: 1, withoutAlt: 1, withoutDimensions: 1 }, scripts: { blocking: 1, total: 1, external: 1 }, openGraph: { title: 'A', image: 'B' }, title: 'A', metaDescription: 'B', canonical: 'C', wordCount: 1, viewport: 'width=device-width' }
+      },
+    } as unknown as AuditResult;
+
+    const textos = buildContentFindings(result).flatMap((finding) => [finding.title, finding.evidence]);
+
+    expect(textos).toEqual(expect.arrayContaining([
+      '1 de 1 imagem sem texto alternativo',
+      '1 imagem sem largura e altura definidas',
+      '1 script trava a exibição da página',
+      '1 script no total, 1 externo, 1 sem async nem defer.',
+    ]));
+  });
+
   it('identifies meta noindex', () => {
     const result = {
       content: {

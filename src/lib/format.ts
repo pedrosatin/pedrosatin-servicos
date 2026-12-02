@@ -12,3 +12,6 @@ export const formatBytes = (value: number | null | undefined): string => {
 
 export const formatDate = (iso: string | null | undefined): string =>
   iso ? new Date(iso).toLocaleDateString('pt-BR') : '—';
+
+export const plural = (quantidade: number, singular: string, plural: string): string =>
+  quantidade === 1 ? singular : plural;

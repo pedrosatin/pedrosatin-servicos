@@ -1,10 +1,11 @@
 import { countWhatsAppClick } from '../../lib/analytics';
 import React from 'react';
+import { rotuloDaContagem } from '../../lib/achados';
 import { CASE_STUDIES, CONTACT, PROFILE } from '../../lib/config';
 import { formatMs } from '../../lib/format';
 import { auditWhatsAppUrl, semSiteWhatsAppUrl } from '../../lib/message';
 import { googleIndexUrl } from '../../lib/dominio';
-import type { AuditResult, AuditStep, PageSpeedReport } from '../../lib/types';
+import type { AuditResult, AuditStep, PageSpeedReport, Severity } from '../../lib/types';
 import type { AuditPhase } from '../../lib/useAudit';
 import { AnuncioDaAuditoria } from './AnuncioDaAuditoria';
 import { DeviceStatusBar } from './DeviceStatusBar';
@@ -16,12 +17,9 @@ const comScreenshot = (mobile: PageSpeedReport | null): mobile is PageSpeedRepor
   typeof mobile?.screenshot === 'string' &&
   SCREENSHOT_PREFIXES.some((prefix) => mobile.screenshot?.startsWith(prefix));
 
-interface SeverityCounts {
-  critical: number;
-  warning: number;
-  info: number;
-  good: number;
-}
+type SeverityCounts = Record<Severity, number>;
+
+const ORDEM_DAS_CONTAGENS: Severity[] = ['critical', 'warning', 'info', 'good'];
 
 interface HeroAnalysisSectionProps {
   phase: AuditPhase;
@@ -112,7 +110,9 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
               <span />
               <span />
             </div>
-            <span className="lp-terminal-title">análise{domain ? `: ${domain}` : ''}</span>
+            <span className="lp-terminal-title" title={domain || undefined}>
+              análise{domain ? `: ${domain}` : ''}
+            </span>
             <span className="lp-terminal-meta">
               {phase === 'running' ? 'em andamento' : phase === 'done' ? 'concluída' : 'pronta'}
             </span>
@@ -263,22 +263,12 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
             </div>
           )}
           <div className="lp-verdict-counts">
-            <div className="lp-count critical">
-              <strong>{counts.critical}</strong>
-              <span>críticos</span>
-            </div>
-            <div className="lp-count warning">
-              <strong>{counts.warning}</strong>
-              <span>a corrigir</span>
-            </div>
-            <div className="lp-count info">
-              <strong>{counts.info}</strong>
-              <span>observações</span>
-            </div>
-            <div className="lp-count good">
-              <strong>{counts.good}</strong>
-              <span>já corretos</span>
-            </div>
+            {ORDEM_DAS_CONTAGENS.map((severidade) => (
+              <div key={severidade} className={`lp-count ${severidade}`}>
+                <strong>{counts[severidade]}</strong>
+                <span>{rotuloDaContagem(severidade, counts[severidade])}</span>
+              </div>
+            ))}
           </div>
           <div className="lp-verdict-actions">
             <a

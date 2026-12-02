@@ -5,6 +5,15 @@ import type { AuditResult } from '../types';
 describe('buildDomainFindings', () => {
 
   describe('registration', () => {
+    it('flexiona os dias do vencimento em 1', () => {
+      const vence = (daysToExpire: number) => buildDomainFindings({
+        registration: { found: true, daysToExpire, expiresAt: '2023-01-01T00:00:00.000Z', source: 'registro.br' },
+      } as unknown as AuditResult)[0];
+
+      expect(vence(1)?.title).toBe('O domínio vence em 1 dia');
+      expect(vence(-1)?.evidence).toMatch(/, há 1 dia\.$/);
+    });
+
     it('pushes dominio-vencido when daysToExpire < 0', () => {
       const result = {
         registration: {
