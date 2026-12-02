@@ -8,6 +8,10 @@ test('pré-renderiza o hero e todas as seções permanentes, em ordem, sem bound
   expect(html).not.toContain('$RC(');
 });
 
+test('nenhuma classe de entrada do resultado sai pré-renderizada, para não atrasar o LCP', () => {
+  expect(render()).not.toMatch(/lp-entrada-/);
+});
+
 test('acusa seção ausente, inclusive as que não têm id', () => {
   const html = render();
   const semCondicoes = html.replace('>04 // condições<', '><');

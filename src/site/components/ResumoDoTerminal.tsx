@@ -22,7 +22,7 @@ export const ResumoDoTerminal: React.FC<ResumoDoTerminalProps> = ({ phase, resul
   if (phase !== 'done' || !result) return null;
 
   return (
-    <div className={`lp-terminal-summary ${result.score ? '' : 'no-score'}`}>
+    <div className={`lp-terminal-summary lp-entrada-resumo ${result.score ? '' : 'no-score'}`}>
       <span className="lp-terminal-summary-text" aria-hidden="true">
         {resumoDoVeredito(result)}
       </span>
