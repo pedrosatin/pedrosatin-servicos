@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 const srcDir = resolve(import.meta.dirname, '..');
 const stylesheetPaths = ['site/LandingPage.css', 'index.css'];
 const reducedMotion = '(prefers-reduced-motion: reduce)';
+const reducedTransparency = '(prefers-reduced-transparency: reduce)';
 const progressiveSupport = '(interpolate-size: allow-keywords)';
 
 const layoutProperty =
@@ -222,9 +223,60 @@ function pressesOtherThanScale(css) {
     .map(({ rule, declaration }) => label(rule, `transform: ${declaration.value}`));
 }
 
+function pressesWithoutReducedPair(css) {
+  const rules = rulesOf(css);
+  const insideReduced = (rule) => rule.context.includes(`@media ${reducedMotion}`);
+  const neutralised = new Set(
+    rules
+      .filter(insideReduced)
+      .filter((rule) =>
+        rule.declarations.some(({ property, value }) => property === 'transform' && value === 'none'),
+      )
+      .flatMap((rule) => splitList(rule.selector)),
+  );
+  return rules
+    .filter((rule) => !insideReduced(rule) && /:active/.test(rule.selector))
+    .filter((rule) =>
+      rule.declarations.some(
+        ({ property, value }) => property === 'transform' && /scale\(/.test(value),
+      ),
+    )
+    .flatMap((rule) => splitList(rule.selector))
+    .filter((selector) => !neutralised.has(selector));
+}
+
+function blurWithoutOpaquePair(css) {
+  const rules = rulesOf(css);
+  const insideTransparency = (rule) => rule.context.includes(`@media ${reducedTransparency}`);
+  const opaque = new Set(
+    rules
+      .filter(insideTransparency)
+      .filter(
+        (rule) =>
+          rule.declarations.some(
+            ({ property, value }) => property === 'backdrop-filter' && value === 'none',
+          ) &&
+          rule.declarations.some(
+            ({ property, value }) => property === 'background' && /^rgb\(/.test(value),
+          ),
+      )
+      .flatMap((rule) => splitList(rule.selector)),
+  );
+  return rules
+    .filter((rule) => !insideTransparency(rule))
+    .filter((rule) =>
+      rule.declarations.some(
+        ({ property, value }) =>
+          /^(?:-webkit-)?backdrop-filter$/.test(property) && value !== 'none',
+      ),
+    )
+    .flatMap((rule) => splitList(rule.selector))
+    .filter((selector) => !opaque.has(selector));
+}
+
 function pressedSummaries(css) {
   return rulesOf(css)
-    .filter((rule) => /summary[^,{]*:active|:active[^,{]*summary/.test(rule.selector))
+    .filter((rule) => /(?<![\w.-])summary(?![\w-])[^,{]*:active|:active[^,{]*(?<![\w.-])summary(?![\w-])/.test(rule.selector))
     .map((rule) => label(rule));
 }
 
@@ -311,10 +363,44 @@ test('reconhece cada violação numa amostra, para a regra não apodrecer em sil
   expect(pressesOtherThanScale('.a:active { transform: scale(0.95); }')).toHaveLength(1);
   expect(pressesOtherThanScale('.a:active { transform: scale(0.97); }')).toEqual([]);
   expect(pressesOtherThanScale('.a:active { transform: none; }')).toEqual([]);
+  expect(
+    pressesWithoutReducedPair('.a:active { transform: scale(0.97); } .b { transform: scale(2); }'),
+  ).toEqual(['.a:active']);
+  expect(
+    pressesWithoutReducedPair(
+      `.a:active { transform: scale(0.97); } @media ${reducedMotion} { .a:active { transform: none; opacity: 0.85; } }`,
+    ),
+  ).toEqual([]);
+  expect(
+    pressesWithoutReducedPair(
+      `.a:active { transform: scale(0.97); } @media ${reducedMotion} { .a:active { transform: scale(0.97); } }`,
+    ),
+  ).toEqual(['.a:active']);
+  expect(blurWithoutOpaquePair('.a { backdrop-filter: blur(8px); }')).toEqual(['.a']);
+  expect(blurWithoutOpaquePair('.a { -webkit-backdrop-filter: blur(8px); }')).toEqual(['.a']);
+  expect(blurWithoutOpaquePair('.a { backdrop-filter: none; }')).toEqual([]);
+  expect(
+    blurWithoutOpaquePair(
+      `.a { backdrop-filter: blur(8px); } @media ${reducedTransparency} { .a { background: rgb(1, 2, 3); backdrop-filter: none; } }`,
+    ),
+  ).toEqual([]);
+  expect(
+    blurWithoutOpaquePair(
+      `.a { backdrop-filter: blur(8px); } @media ${reducedTransparency} { .a { background: rgba(1, 2, 3, 0.9); backdrop-filter: none; } }`,
+    ),
+  ).toEqual(['.a']);
+  expect(
+    blurWithoutOpaquePair(
+      `.a { backdrop-filter: blur(8px); } @media ${reducedTransparency} { .a { background: rgb(1, 2, 3); } }`,
+    ),
+  ).toEqual(['.a']);
   expect(pressedSummaries('.lp-faq-item summary:active { transform: scale(0.97); }')).toHaveLength(
     1,
   );
   expect(pressedSummaries('.lp-btn:active { transform: scale(0.97); }')).toEqual([]);
+  expect(pressedSummaries('.lp-terminal-summary-link:active { transform: scale(0.97); }')).toEqual(
+    [],
+  );
   expect(coarseSixteen('@media (pointer: coarse) { .a, .b input { font-size: 16px; } }')).toEqual([
     '.a',
     '.b input',
@@ -374,6 +460,14 @@ test('nenhuma transição passa de 300 ms, e só o indicador contínuo (infinite
 test('a pressão é scale(0.97), e o summary do FAQ não tem :active', () => {
   expect(stylesheetOffenders(pressesOtherThanScale)).toEqual([]);
   expect(stylesheetOffenders(pressedSummaries)).toEqual([]);
+});
+
+test('toda pressão com escala tem par no bloco de movimento reduzido, que só deixa a opacidade', () => {
+  expect(stylesheetOffenders(pressesWithoutReducedPair)).toEqual([]);
+});
+
+test('todo backdrop-filter tem par opaco e sem desfoque em prefers-reduced-transparency', () => {
+  expect(stylesheetOffenders(blurWithoutOpaquePair)).toEqual([]);
 });
 
 test('toda altura de viewport em 100vh traz o par em 100dvh logo depois', () => {

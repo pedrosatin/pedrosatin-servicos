@@ -287,7 +287,8 @@
 .lp-prompt-run,
 .lp-presets button,
 .lp-need,
-.lp-work-actions button {
+.lp-work-actions button,
+.lp-terminal-summary-link {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -2730,6 +2731,12 @@
     border: 1px solid var(--green-edge);
     border-radius: 6px;
     background: var(--green-soft);
+    transition: transform 100ms var(--ease-out);
+  }
+
+  .lp-terminal-summary-link:active {
+    transform: scale(0.97);
+    transition: transform var(--dur-press) var(--ease-out);
   }
 
   .lp-verdict {
@@ -2992,6 +2999,13 @@
     opacity: 0.85;
   }
 
+  @media (max-width: 900px) {
+    .lp-terminal-summary-link:active {
+      transform: none;
+      opacity: 0.85;
+    }
+  }
+
   .lp-mobile-panel {
     transition: opacity var(--dur-ui) var(--ease-out);
   }
@@ -3002,6 +3016,22 @@
       transition:
         opacity var(--dur-ui) var(--ease-out),
         content-visibility var(--dur-ui) allow-discrete;
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lp-header {
+    background: rgb(15, 23, 42);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  @media (max-width: 900px) {
+    .lp-menu-backdrop {
+      background: rgb(10, 17, 32);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
     }
   }
 }
