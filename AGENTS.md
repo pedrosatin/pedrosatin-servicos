@@ -5,6 +5,7 @@
 - **Frontend SPA**: `src/` — React 19 + Vite com pré-renderização estática SSR (`src/entry-server.tsx`).
 - **Worker / API**: `worker/` — Cloudflare Worker para auditorias e proxies.
 - **Grafo de conhecimento**: `graphify-out/GRAPH_REPORT.md`.
+- **UI**: antes de criar ou mudar UI, leia `DESIGN.md`.
 
 ## Comandos canônicos
 
