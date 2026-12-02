@@ -206,7 +206,7 @@ function longDurations(css) {
   const toMs = (amount, unit) => Number(amount) * (unit === 's' ? 1000 : 1);
   const time = /(?<![\w.-])(\d*\.?\d+)(ms|s)\b/;
   return ruleDeclarations(css, ({ property }) =>
-    /^(?:transition|animation)(?:-duration)?$/.test(property),
+    /^(?:transition|animation)(?:-duration)?$|^--dur-/.test(property),
   ).flatMap(({ rule, declaration }) =>
     splitList(declaration.value)
       .filter((part) => !/\binfinite\b/.test(part))
@@ -289,6 +289,40 @@ function coarseSixteen(css) {
       rule.declarations.some(({ property, value }) => property === 'font-size' && value === '16px'),
     )
     .flatMap((rule) => splitList(rule.selector));
+}
+
+const touchControls = [
+  '.lp-btn',
+  '.lp-need',
+  '.lp-prompt-input',
+  '.lp-prompt-run',
+  '.lp-presets button',
+  '.lp-work-actions button',
+  '.lp-field input',
+  '.lp-field textarea',
+];
+
+function coarseTouchTargets(css) {
+  return rulesOf(css)
+    .filter((rule) => rule.context.includes('@media (pointer: coarse)'))
+    .filter((rule) =>
+      rule.declarations.some(({ property, value }) => property === 'min-height' && value === '44px'),
+    )
+    .flatMap((rule) => splitList(rule.selector));
+}
+
+function touchControlsBelow44(css) {
+  return ruleDeclarations(css, ({ property }) => property === 'min-height')
+    .filter(({ rule }) =>
+      splitList(rule.selector).some((part) =>
+        touchControls.some((control) => part === control || part.endsWith(` ${control}`)),
+      ),
+    )
+    .filter(({ declaration }) => {
+      const px = declaration.value.match(/^(\d*\.?\d+)px$/);
+      return px && Number(px[1]) < 44;
+    })
+    .map(({ rule, declaration }) => label(rule, `min-height: ${declaration.value}`));
 }
 
 function sourceFiles() {
@@ -412,6 +446,22 @@ test('reconhece cada violação numa amostra, para a regra não apodrecer em sil
     '.a',
     '.b input',
   ]);
+  expect(
+    coarseTouchTargets('@media (pointer: coarse) { .a, .b button { min-height: 44px; } }'),
+  ).toEqual(['.a', '.b button']);
+  expect(coarseTouchTargets('.a { min-height: 44px; }')).toEqual([]);
+  expect(
+    touchControlsBelow44('@media (max-width: 560px) { .lp-btn { min-height: 40px; } }'),
+  ).toHaveLength(1);
+  expect(touchControlsBelow44('.lp-prompt-run { min-height: 43.5px; }')).toHaveLength(1);
+  expect(
+    touchControlsBelow44('@media (max-width: 560px) { .lp-header-actions .lp-btn { min-height: 40px; } }'),
+  ).toHaveLength(1);
+  expect(
+    touchControlsBelow44('.lp-btn { min-height: 44px; } .outro { min-height: 20px; }'),
+  ).toEqual([]);
+  expect(longDurations('.a { --dur-lenta: 400ms; }')).toHaveLength(1);
+  expect(longDurations('.a { --ciclo-status: 2.4s; --dur-ui: 200ms; }')).toEqual([]);
 });
 
 test('reconhece animação com deslocamento sem par no movimento reduzido', () => {
@@ -491,6 +541,12 @@ test('campos de texto chegam a 16 px em ponteiro grosso', () => {
   expect(covered).toEqual(
     expect.arrayContaining(['.lp-prompt-input', '.lp-field input', '.lp-field textarea']),
   );
+});
+
+test('todo controle tocável chega a 44 px de altura em ponteiro grosso, e nenhum fixa menos', () => {
+  const covered = stylesheetOffenders(coarseTouchTargets).map((hit) => hit.replace(/^[^:]+: /, ''));
+  expect(covered).toEqual(expect.arrayContaining(touchControls));
+  expect(stylesheetOffenders(touchControlsBelow44)).toEqual([]);
 });
 
 test('o código não usa Intl.PluralRules nem "(s)" em texto, porque o zero vai no plural', () => {
