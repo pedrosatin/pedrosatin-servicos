@@ -229,8 +229,10 @@ function pressesWithoutReducedPair(css) {
   const neutralised = new Set(
     rules
       .filter(insideReduced)
-      .filter((rule) =>
-        rule.declarations.some(({ property, value }) => property === 'transform' && value === 'none'),
+      .filter(
+        (rule) =>
+          rule.declarations.some(({ property, value }) => property === 'transform' && value === 'none') &&
+          rule.declarations.some(({ property, value }) => property === 'opacity' && value === '0.85'),
       )
       .flatMap((rule) => splitList(rule.selector)),
   );
@@ -374,6 +376,11 @@ test('reconhece cada violação numa amostra, para a regra não apodrecer em sil
   expect(
     pressesWithoutReducedPair(
       `.a:active { transform: scale(0.97); } @media ${reducedMotion} { .a:active { transform: scale(0.97); } }`,
+    ),
+  ).toEqual(['.a:active']);
+  expect(
+    pressesWithoutReducedPair(
+      `.a:active { transform: scale(0.97); } @media ${reducedMotion} { .a:active { transform: none; } }`,
     ),
   ).toEqual(['.a:active']);
   expect(blurWithoutOpaquePair('.a { backdrop-filter: blur(8px); }')).toEqual(['.a']);
