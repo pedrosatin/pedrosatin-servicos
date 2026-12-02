@@ -357,6 +357,18 @@
   pointer-events: none;
 }
 
+.lp-btn-pronto {
+  animation: lp-botao-pronto var(--dur-ui) ease;
+}
+
+@keyframes lp-botao-pronto {
+  from {
+    background: transparent;
+    border-color: var(--line-strong);
+    color: var(--ink-faint);
+  }
+}
+
 .lp-hero {
   padding-block: 3.5rem 3rem;
   border-bottom: 1px solid var(--line);
@@ -2228,6 +2240,27 @@
   transform: rotate(0deg);
 }
 
+@supports (interpolate-size: allow-keywords) {
+  .lp-faq-item {
+    interpolate-size: allow-keywords;
+  }
+
+  .lp-faq-item::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      block-size var(--dur-ui) var(--ease-out),
+      opacity var(--dur-ui) var(--ease-out),
+      content-visibility var(--dur-ui) allow-discrete;
+  }
+
+  .lp-faq-item[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
+
 .lp-faq-answer {
   padding: 0 1.3rem 1.25rem;
   max-width: 78ch;
@@ -2484,6 +2517,7 @@
     -webkit-backdrop-filter: blur(2px);
     backdrop-filter: blur(2px);
     touch-action: none;
+    transition: opacity var(--dur-ui) var(--ease-out);
   }
 
   .lp-mobile-panel {
@@ -2500,6 +2534,20 @@
     border-top: 1px solid var(--line);
     border-bottom: 1px solid var(--line-strong);
     box-shadow: 0 18px 40px rgba(4, 8, 18, 0.55);
+    transition:
+      opacity var(--dur-ui) var(--ease-out),
+      transform var(--dur-ui) var(--ease-out);
+  }
+
+  @starting-style {
+    .lp-menu-backdrop {
+      opacity: 0;
+    }
+
+    .lp-mobile-panel {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
   }
 
   .lp-mobile-panel[hidden] {
@@ -2925,5 +2973,18 @@
   .lp-work-actions button:active:not(:disabled) {
     transform: none;
     opacity: 0.85;
+  }
+
+  .lp-mobile-panel {
+    transition: opacity var(--dur-ui) var(--ease-out);
+  }
+
+  @supports (interpolate-size: allow-keywords) {
+    .lp-faq-item::details-content {
+      block-size: auto;
+      transition:
+        opacity var(--dur-ui) var(--ease-out),
+        content-visibility var(--dur-ui) allow-discrete;
+    }
   }
 }

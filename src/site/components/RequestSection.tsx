@@ -135,7 +135,7 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
               <p className="lp-request-note">{TEXTO_NOTA_FORMULARIO}</p>
               {briefingReady ? (
                 <a
-                  className="lp-btn lp-btn-solid lp-btn-lg"
+                  className="lp-btn lp-btn-solid lp-btn-lg lp-btn-pronto"
                   href={briefingWhatsAppUrl(briefing, result)}
                   onClick={() => countWhatsAppClick('whatsapp_form_click')}
                   target="_blank"
