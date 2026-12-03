@@ -2,7 +2,7 @@ import { render } from '@testing-library/react';
 import { fireEvent, screen } from '@testing-library/react';
 import { expect, describe, test, vi } from 'vitest';
 import { ServicesSection } from './ServicesSection';
-import { NEEDS, NEED_OPTIONS, SERVICES } from '../../lib/services';
+import { NEEDS, NEED_OPTIONS, NOTA_DOS_PRECOS, SERVICES } from '../../lib/services';
 
 describe('ServicesSection', () => {
   test('renders the section with correct id and headers', () => {
@@ -82,6 +82,24 @@ describe('ServicesSection', () => {
     ]);
   });
 
+  test('cada card mostra o valor inicial aprovado, e a nota separa domínio e hospedagem', () => {
+    const { container } = render(<ServicesSection onQueroResolver={vi.fn()} />);
+
+    const precos = [...container.querySelectorAll('article')].map((card) => [
+      card.querySelector('h3')?.textContent,
+      card.querySelector('.lp-service-price')?.textContent,
+    ]);
+    expect(precos).toEqual([
+      ['Colocar seu site no ar com endereço próprio', 'a partir de R$ 450'],
+      ['Consertar o que quebrou', 'a partir de R$ 600'],
+      ['Guardar dados e ter login de usuários', 'a partir de R$ 1.500'],
+      ['Receber pagamentos por Pix e cartão', 'a partir de R$ 1.500'],
+      ['Site rápido no celular', 'a partir de R$ 900'],
+      ['Aparecer no Google', 'a partir de R$ 900'],
+    ]);
+    expect(screen.getByText(NOTA_DOS_PRECOS)).toHaveTextContent('Domínio e hospedagem ficam à parte');
+  });
+
   test.each([
     [0, ['Deploy', 'DNS', 'SSL']],
     [1, ['TypeScript', 'React']],
@@ -92,7 +110,7 @@ describe('ServicesSection', () => {
   ] as Array<[number, string[]]>)('o corpo do card %i mantém o detalhe técnico', (indice, termos) => {
     const { container } = render(<ServicesSection onQueroResolver={vi.fn()} />);
 
-    const corpo = container.querySelectorAll('article p')[indice]?.textContent ?? '';
+    const corpo = container.querySelectorAll('article')[indice]?.querySelector('p')?.textContent ?? '';
     termos.forEach((termo) => expect(corpo).toContain(termo));
   });
 });

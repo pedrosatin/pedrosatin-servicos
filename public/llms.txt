@@ -11,15 +11,16 @@ Pedro Satin é engenheiro de software e professor universitário no Paraná, Bra
 - WhatsApp direto: +55 44 9165-8870 ([wa.me/554491658870](https://wa.me/554491658870))
 
 ## Serviços prestados
-- Publicação e deploy com domínio próprio: Configuração de DNS no Registro.br ou provedores internacionais, emissão de certificado SSL/TLS HTTPS e deploy em Cloudflare Pages, Vercel, VPS ou AWS.
-- Correção de bugs em código de IA: Diagnóstico e correção de loops de re-renderização, quebras de layout mobile, problemas de reatividade e erros de estado em aplicações originadas no Cursor, Lovable, v0 ou Bolt.new.
-- Banco de dados e autenticação: Modelagem de tabelas relacionais em PostgreSQL/Supabase ou Firebase, implementação de Row Level Security (RLS) e autenticação de usuários (OAuth, magic link ou e-mail/senha).
-- Integração de pagamentos e APIs: Cobrança recorrente (assinaturas) e avulsa com Stripe, Asaas e Mercado Pago, com processamento seguro de webhooks.
-- Performance e Core Web Vitals: Redução do bundle JavaScript, eliminação de scripts bloqueantes, renderização estática/SSG e notas máximas no PageSpeed Insights.
-- SEO técnico: Estruturação de HTML semântico, metadados Open Graph, sitemap.xml e dados estruturados Schema.org JSON-LD para indexação no Google, Bing e motores generativos.
+- Publicação e deploy com domínio próprio: Configuração de DNS no Registro.br ou provedores internacionais, emissão de certificado SSL/TLS HTTPS e deploy em Cloudflare Pages, Vercel, VPS ou AWS. A partir de R$ 450.
+- Correção de bugs em código de IA: Diagnóstico e correção de loops de re-renderização, quebras de layout mobile, problemas de reatividade e erros de estado em aplicações originadas no Cursor, Lovable, v0 ou Bolt.new. A partir de R$ 600.
+- Banco de dados e autenticação: Modelagem de tabelas relacionais em PostgreSQL/Supabase ou Firebase, implementação de Row Level Security (RLS) e autenticação de usuários (OAuth, magic link ou e-mail/senha). A partir de R$ 1.500.
+- Integração de pagamentos e APIs: Cobrança recorrente (assinaturas) e avulsa com Stripe, Asaas e Mercado Pago, com processamento seguro de webhooks. A partir de R$ 1.500.
+- Performance e Core Web Vitals: Redução do bundle JavaScript, eliminação de scripts bloqueantes, renderização estática/SSG e notas máximas no PageSpeed Insights. A partir de R$ 900.
+- SEO técnico: Estruturação de HTML semântico, metadados Open Graph, sitemap.xml e dados estruturados Schema.org JSON-LD para indexação no Google, Bing e motores generativos. A partir de R$ 900.
 
 ## Modelo de trabalho
-- Cobrança por escopo fechado ou hora técnica, sem mensalidade obrigatória e sem fidelidade.
+- Cobrança por escopo fechado, sem mensalidade obrigatória e sem fidelidade. Os valores acima são o ponto de partida de cada serviço, e o total sai no orçamento.
+- Domínio e hospedagem ficam à parte, pagos pelo cliente nas contas dele.
 - Domínios, contas de hospedagem, bancos de dados e repositórios são criados ou transferidos diretamente no nome, CPF ou CNPJ do cliente.
 - Transparência prévia: orçamento e prazo acordados antes de iniciar o trabalho.
 

@@ -1383,7 +1383,17 @@
   gap: 1.3rem;
 }
 
+.lp-services .lp-service-nota {
+  margin-top: 0.8rem;
+  max-width: 62ch;
+  font-size: 0.88rem;
+  color: var(--ink-dim);
+  line-height: 1.62;
+}
+
 .lp-service {
+  display: flex;
+  flex-direction: column;
   padding: 1.4rem 1.5rem;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -1417,7 +1427,20 @@
   line-height: 1.62;
 }
 
+.lp-service .lp-service-price {
+  margin-top: auto;
+  padding-top: 0.9rem;
+}
+
+.lp-service-price strong {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
 .lp-service-cta {
+  align-self: flex-start;
   display: inline-flex;
   align-items: center;
   min-height: 44px;

@@ -9,8 +9,8 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     q: 'Como funciona a cobrança? Existe mensalidade?',
     a: [
-      'Não cobro mensalidade e não exijo contrato de fidelidade. O atendimento é sob demanda. Fazemos o levantamento do que você precisa, apresento o orçamento com valor fechado e prazo definido, e o combinado é cumprido.',
-      'Os custos de infraestrutura (domínio no Registro.br e eventuais planos pagos de hospedagem) são pagos diretamente por você aos serviços.',
+      'Não cobro mensalidade e não exijo contrato de fidelidade. O atendimento é sob demanda, e os serviços em "O que eu resolvo" mostram o valor inicial de cada um. Fazemos o levantamento do que você precisa, apresento o orçamento com valor fechado e prazo definido, e o combinado é cumprido.',
+      'Domínio e hospedagem ficam à parte desse valor. Você paga direto aos provedores, como o Registro.br, nas suas contas.',
     ],
   },
   {
