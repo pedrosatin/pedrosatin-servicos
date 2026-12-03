@@ -46,6 +46,19 @@ describe('buildStructuredData', () => {
     );
   });
 
+  it('declara o valor inicial de cada oferta como preço mínimo em reais', () => {
+    const data = JSON.parse(buildStructuredData());
+    const negocio = data['@graph'].find((item: { '@type': string }) => item['@type'] === 'ProfessionalService');
+    const ofertas = negocio.hasOfferCatalog.itemListElement;
+
+    expect(ofertas.map((oferta: { priceSpecification: { minPrice: number } }) => oferta.priceSpecification.minPrice))
+      .toEqual([450, 600, 1500, 1500, 900, 900]);
+    for (const oferta of ofertas) {
+      expect(oferta.priceSpecification.priceCurrency).toBe('BRL');
+      expect(oferta).not.toHaveProperty('price');
+    }
+  });
+
   it('should correctly escape < characters to prevent XSS in JSON-LD', () => {
     const rawData = buildStructuredData();
 

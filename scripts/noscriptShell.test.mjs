@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { readFile } from 'node:fs/promises';
 import { expect, test } from 'vitest';
+import { render } from '../src/entry-server.tsx';
+import { NOTA_DOS_PRECOS, SERVICES, textoDoPreco } from '../src/lib/services.ts';
 
 const indexHtml = new URL('../index.html', import.meta.url);
 
-test('noscript avisa sobre JavaScript sem prometer preços', async () => {
+test('noscript avisa sobre JavaScript e cita os preços iniciais sem copiar valores', async () => {
   const html = await readFile(indexHtml, 'utf8');
   const bloco = html.match(/<noscript\b[\s\S]*?<\/noscript>/i);
   expect(bloco).not.toBeNull();
@@ -12,9 +14,22 @@ test('noscript avisa sobre JavaScript sem prometer preços', async () => {
   const aviso = bloco[0];
   expect(aviso).toMatch(/análise automática/i);
   expect(aviso).toMatch(/JavaScript/);
+  expect(aviso).toMatch(/preços iniciais/i);
   expect(aviso).toMatch(/condições/i);
   expect(aviso).toMatch(/contato/i);
-  expect(aviso).not.toMatch(/pre[cç]os/i);
   expect(aviso).not.toMatch(/faixa/i);
   expect(aviso).not.toMatch(/R\s*\$/);
+});
+
+test('o que o noscript promete sai no HTML pré-renderizado', () => {
+  const html = render();
+  const cards = html.match(/<article class="lp-service">[\s\S]*?<\/article>/g) ?? [];
+
+  expect(cards).toHaveLength(SERVICES.length);
+  SERVICES.forEach((service, indice) => {
+    expect(cards[indice]).toContain(`a partir de <strong>${textoDoPreco(service.precoInicial)}</strong>`);
+  });
+  expect(html).toContain(NOTA_DOS_PRECOS);
+  expect(html).toContain('04 // condições');
+  expect(html).toContain('https://wa.me/');
 });

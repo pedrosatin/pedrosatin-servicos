@@ -22,7 +22,7 @@ export const TermsSection: React.FC = () => (
         <article>
           <h3>Contas na sua titularidade</h3>
           <p>
-            Domínio, hospedagem e banco pertencem a você desde o primeiro dia.
+            Domínio, hospedagem e banco pertencem a você desde o primeiro dia. Domínio e hospedagem são pagos por você, à parte do serviço.
           </p>
         </article>
         <article>

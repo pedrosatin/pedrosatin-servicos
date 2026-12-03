@@ -18,6 +18,11 @@ function buildServicesCatalog(providerId: string) {
     name: 'O que eu resolvo',
     itemListElement: SERVICES.map((service) => ({
       '@type': 'Offer',
+      priceSpecification: {
+        '@type': 'PriceSpecification',
+        minPrice: service.precoInicial,
+        priceCurrency: 'BRL',
+      },
       itemOffered: {
         '@type': 'Service',
         name: service.title,
