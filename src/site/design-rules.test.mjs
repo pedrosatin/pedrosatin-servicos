@@ -578,3 +578,12 @@ test('o pacote não traz biblioteca de animação nem de toast', () => {
   const banned = ['motion', 'framer-motion', '@base-ui/react', '@number-flow/react', 'sonner'];
   expect(names.filter((name) => banned.includes(name))).toEqual([]);
 });
+
+test('a largura das media queries vem em em, para acompanhar a fonte padrão do navegador', () => {
+  const pxQueries = (css) => [...css.matchAll(/\((?:max|min)-width:\s*[\d.]+px\)/g)].map(([query]) => query);
+  expect(pxQueries('@media (max-width: 900px) { .a { color: red; } }')).toEqual(['(max-width: 900px)']);
+  expect(pxQueries('@media (max-width: 56.25em) { .a { max-width: 900px; } }')).toEqual([]);
+  expect(stylesheetOffenders(pxQueries)).toEqual([]);
+  const media = sourceFiles().flatMap(({ path, code }) => pxQueries(code).map((query) => `${path}: ${query}`));
+  expect(media).toEqual([]);
+});

@@ -73,7 +73,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ phase = 'idle', result, 
               rel="noopener noreferrer"
               onClick={() => { if (result) countWhatsAppClick('whatsapp_result_click'); if (aberto) fechar(); }}
             >
-              <span className="lp-cta-prefixo">Falar no </span>WhatsApp
+              <span><span className="lp-cta-prefixo">Falar no </span>WhatsApp</span>
             </a>
             <button
               ref={botaoRef}

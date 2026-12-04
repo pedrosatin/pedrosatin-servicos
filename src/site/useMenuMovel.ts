@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
-const CONSULTA_CELULAR = '(max-width: 900px)';
+const CONSULTA_CELULAR = '(max-width: 56.25em)';
 
 const liberarRolagemDoCorpo = (): void => {
   document.body.style.overflow = '';
