@@ -81,7 +81,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
         >
           <span className="lp-hero-photo-frame">
             <picture>
-              <source media="(max-width: 900px)" srcSet={`${PROFILE.photoSquareSmall} 168w, ${PROFILE.photoSquare} 300w`} sizes="96px" />
+              <source media="(max-width: 56.25em)" srcSet={`${PROFILE.photoSquareSmall} 168w, ${PROFILE.photoSquare} 300w`} sizes="96px" />
               <img
                 src={PROFILE.photoSmall}
                 srcSet={`${PROFILE.photoSmall} 298w, ${PROFILE.photo} 400w`}
