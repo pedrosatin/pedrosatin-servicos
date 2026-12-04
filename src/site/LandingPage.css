@@ -1231,8 +1231,13 @@
   color: var(--ink-faint);
 }
 
+.lp-compare-note[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
 .lp-metrics {
-  margin-top: 1.6rem;
+  margin-top: 0.9rem;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 1rem;
