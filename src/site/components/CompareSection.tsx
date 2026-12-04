@@ -59,12 +59,10 @@ export const CompareSection: React.FC<CompareSectionProps> = ({
         ))}
       </div>
 
-      {desktopState === 'failed' && (
-        <p className="lp-compare-note">
-          A medição em computador não pôde ser feita agora. Os números do celular continuam
-          válidos.
-        </p>
-      )}
+      <p className="lp-compare-note" hidden={desktopState !== 'failed'}>
+        A medição em computador não pôde ser feita agora. Os números do celular continuam
+        válidos.
+      </p>
 
       <div className="lp-metrics">
         <div className="lp-metric">
