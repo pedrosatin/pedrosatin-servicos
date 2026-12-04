@@ -118,7 +118,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
             </span>
           </div>
 
-          <div className="lp-terminal-body" ref={logRef}>
+          <div className="lp-terminal-body">
             <form className="lp-prompt" onSubmit={onSubmit}>
               <span className="lp-prompt-sign">$</span>
               <span className="lp-prompt-cmd">analisar</span>
@@ -143,37 +143,40 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
                 className="lp-prompt-run"
                 disabled={phase === 'running' || !input.trim()}
               >
-                {phase === 'running' ? 'analisando' : 'analisar'}
+                <span hidden={phase === 'running'}>analisar</span>
+                <span hidden={phase !== 'running'}>analisando</span>
               </button>
             </form>
 
-            {phase === 'idle' && steps.length === 0 && (
-              <div className="lp-hint">
-                <p>Cole o endereço do seu site, mesmo que seja um link temporário, ou teste com um destes:</p>
-                <div className="lp-presets">
-                  {CASE_STUDIES.map((item) => (
-                    <button key={item.domain} type="button" onClick={() => onAnalyze(item.domain)}>
-                      {item.domain}
-                    </button>
-                  ))}
+            <div className="lp-terminal-output" ref={logRef}>
+              {phase === 'idle' && steps.length === 0 && (
+                <div className="lp-hint">
+                  <p>Cole o endereço do seu site, mesmo que seja um link temporário, ou teste com um destes:</p>
+                  <div className="lp-presets">
+                    {CASE_STUDIES.map((item) => (
+                      <button key={item.domain} type="button" onClick={() => onAnalyze(item.domain)}>
+                        {item.domain}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {steps.length > 0 && (
-              <ul className="lp-log">
-                {steps.map((step) => (
-                  <li key={step.id} className={`lp-log-line ${step.status}`}>
-                    <div className="lp-log-head">
-                      <StatusGlyph status={step.status} />
-                      <code>{step.command}</code>
-                      <TempoDaEtapa status={step.status} durationMs={step.durationMs} />
-                    </div>
-                    {step.detail && <div className="lp-log-detail">{step.detail}</div>}
-                  </li>
-                ))}
-              </ul>
-            )}
+              {steps.length > 0 && (
+                <ul className="lp-log">
+                  {steps.map((step) => (
+                    <li key={step.id} className={`lp-log-line ${step.status}`}>
+                      <div className="lp-log-head">
+                        <StatusGlyph status={step.status} />
+                        <code>{step.command}</code>
+                        <TempoDaEtapa status={step.status} durationMs={step.durationMs} />
+                      </div>
+                      <div className="lp-log-detail">{step.detail}</div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
 
             {phase === 'running' && (
               <p className="lp-waiting">
