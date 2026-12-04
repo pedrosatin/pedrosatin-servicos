@@ -2816,7 +2816,7 @@
   }
 
   .lp-analysis .lp-terminal-body {
-    height: 300px;
+    flex: 0 0 400px;
   }
 
   .lp-device-col {
