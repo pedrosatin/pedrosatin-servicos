@@ -148,20 +148,6 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
               </button>
             </form>
 
-            <p className="lp-error" role="alert">
-              {avisoRedeSocial ? (
-                <>
-                  {avisoRedeSocial} Ainda não tem site?{' '}
-                  <a href={semSiteWhatsAppUrl()} target="_blank" rel="noopener noreferrer">
-                    Fale comigo no WhatsApp
-                  </a>
-                  .
-                </>
-              ) : (
-                error
-              )}
-            </p>
-
             <div className="lp-terminal-output" ref={logRef}>
               {phase === 'idle' && steps.length === 0 && (
                 <div className="lp-hint">
@@ -200,6 +186,20 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
             )}
 
             <ResumoDoTerminal phase={phase} result={result} />
+
+            <p className="lp-error" role="alert">
+              {avisoRedeSocial ? (
+                <>
+                  {avisoRedeSocial} Ainda não tem site?{' '}
+                  <a href={semSiteWhatsAppUrl()} target="_blank" rel="noopener noreferrer">
+                    Fale comigo no WhatsApp
+                  </a>
+                  .
+                </>
+              ) : (
+                error
+              )}
+            </p>
           </div>
         </div>
 
