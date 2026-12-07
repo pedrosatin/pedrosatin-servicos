@@ -76,24 +76,17 @@ const pagespeed = (
   scores: { performance, seo: 100, accessibility: 100, bestPractices: 100 },
   lab: {
     lcpMs: 1700,
-    fcpMs: 900,
-    cls: 0,
-    tbtMs: 40,
-    speedIndexMs: 1500,
     serverResponseMs: 120,
     totalBytes: 224_085,
   },
   field: {
     available: lcpDeCampo !== null,
-    overall: lcpDeCampo === null ? null : 'SLOW',
-    lcp: { p75: lcpDeCampo, category: lcpDeCampo === null ? null : 'SLOW' },
-    cls: { p75: null, category: null },
-    inp: { p75: null, category: null },
+    lcp: { p75: lcpDeCampo },
+    cls: { p75: null },
+    inp: { p75: null },
     origin: false,
   },
   screenshot: CAPTURA,
-  screenshotSize: null,
-  opportunities: [],
   fetchedAt: '2026-11-14T22:51:00Z',
 });
 
@@ -113,29 +106,20 @@ const etapas = (
 
 const registroDoPior: DomainRegistration = {
   found: true,
-  domain: DOMINIO_LONGO,
   registrar: 'Registro.br (NIC.br)',
   registeredAt: '2019-03-11T00:00:00Z',
   expiresAt: null,
-  changedAt: null,
   daysToExpire: null,
-  status: ['active'],
-  nameservers: ['ns1.example.net', 'ns2.example.net'],
   dnssec: true,
   source: 'registro.br',
 };
 
 const dnsDoPior: DnsReport = {
-  domain: DOMINIO_LONGO,
   resolves: true,
   a: ['192.0.2.44'],
-  aaaa: [],
-  ns: ['ns1.example.net', 'ns2.example.net'],
   mx: [],
   txt: ['v=spf1 -all'],
-  cname: [],
   hosting: null,
-  dnsProvider: null,
 };
 
 const emailSemMx: EmailAuthReport = {
@@ -151,31 +135,20 @@ const demo = (): DadosDeDev => {
   return {
     result: montar({
       domain: DOMINIO_DEMO,
-      startedAt: '2026-11-14T22:50:00Z',
-      finishedAt: '2026-11-14T22:51:00Z',
       dns: {
-        domain: DOMINIO_DEMO,
         resolves: true,
         a: ['192.0.2.10'],
-        aaaa: ['2001:db8::10'],
-        ns: ['ns1.cloudflare.com'],
         mx: ['10 mail.example.com.'],
         txt: ['v=spf1 -all'],
-        cname: ['example.com'],
         hosting: 'Cloudflare',
-        dnsProvider: 'Cloudflare',
       },
       email: { ...emailSemMx, hasMx: true },
       registration: {
         found: true,
-        domain: DOMINIO_DEMO,
         registrar: 'Registro de exemplo',
         registeredAt: '2020-01-01T00:00:00Z',
         expiresAt,
-        changedAt: null,
         daysToExpire: diasAte(expiresAt),
-        status: ['clientTransferProhibited'],
-        nameservers: ['ns1.cloudflare.com'],
         dnssec: true,
         source: 'rdap.org',
       },
@@ -198,8 +171,6 @@ const demo = (): DadosDeDev => {
 const pior = (): DadosDeDev => ({
   result: montar({
     domain: DOMINIO_LONGO,
-    startedAt: '2026-11-14T22:50:00Z',
-    finishedAt: '2026-11-14T22:51:00Z',
     dns: dnsDoPior,
     email: emailSemMx,
     registration: registroDoPior,
@@ -232,8 +203,6 @@ const incompleta = (): DadosDeDev => {
   return {
     result: montar({
       domain: DOMINIO_LONGO,
-      startedAt: '2026-11-14T22:50:00Z',
-      finishedAt: '2026-11-14T22:51:00Z',
       dns: dnsDoPior,
       email: emailSemMx,
       registration: registroDoPior,

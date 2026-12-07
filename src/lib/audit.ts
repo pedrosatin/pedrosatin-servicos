@@ -8,7 +8,7 @@ import {
 } from './sources';
 import { avisoDeRedeSocial, isValidDomain, normalizeDomain } from './dominio';
 import { plural } from './format';
-import type { AuditResult, AuditStep, DnsReport, PageSpeedReport, StepId } from './types';
+import type { AuditResult, AuditStep, DnsReport, StepId } from './types';
 
 const stepsById = (domain: string): Record<StepId, AuditStep> => {
   const step = (id: StepId, label: string, command: string): AuditStep => ({
@@ -27,8 +27,6 @@ export const createSteps = (domain: string): AuditStep[] => Object.values(stepsB
 
 export interface AuditOptions {
   onStep?: (step: AuditStep) => void;
-  strategy?: PageSpeedReport['strategy'];
-  includePageSpeed?: boolean;
 }
 
 type Outcome<T> = { value: T; error: null } | { value: null; error: string };
@@ -64,14 +62,13 @@ const describeDns = ({ resolves, a, mx, hosting }: DnsReport): string => {
 
 export const runAudit = async (
   rawInput: string,
-  { onStep, strategy = 'mobile', includePageSpeed = true }: AuditOptions = {},
+  { onStep }: AuditOptions = {},
 ): Promise<AuditResult> => {
   const domain = normalizeDomain(rawInput);
   const avisoRedeSocial = avisoDeRedeSocial(rawInput);
   if (avisoRedeSocial) throw new Error(avisoRedeSocial);
   if (!isValidDomain(domain)) throw new Error('Endereço inválido. Use o formato exemplo.com.br');
 
-  const startedAt = new Date().toISOString();
   const steps = stepsById(domain);
   const dns = (await runStep(steps.dns, () => fetchDns(domain), describeDns, onStep)).value;
 
@@ -104,33 +101,28 @@ export const runAudit = async (
     ),
   ]);
 
-  if (!includePageSpeed) onStep?.({ ...steps.pagespeed, status: 'skipped', detail: null, durationMs: null });
-  const pagespeed = includePageSpeed
-    ? await runStep(
-        steps.pagespeed,
-        () => fetchPageSpeed(domain, strategy),
-        ({ scores, field }) =>
-          `desempenho ${scores.performance ?? '—'}/100 · SEO ${scores.seo ?? '—'}/100${field.available ? ' · com dados de usuários reais' : ' · sem amostra de campo'}`,
-        onStep,
-      )
-    : null;
+  const pagespeed = await runStep(
+    steps.pagespeed,
+    () => fetchPageSpeed(domain, 'mobile'),
+    ({ scores, field }) =>
+      `desempenho ${scores.performance ?? '—'}/100 · SEO ${scores.seo ?? '—'}/100${field.available ? ' · com dados de usuários reais' : ' · sem amostra de campo'}`,
+    onStep,
+  );
 
   const missing = [
     !dns && 'resolução de DNS',
     content.error && 'leitura do HTML, robots.txt e sitemap',
-    pagespeed?.error && 'medição do Google (PageSpeed)',
+    pagespeed.error && 'medição do Google (PageSpeed)',
   ].filter((item): item is string => Boolean(item));
 
   const measured = {
     domain,
-    startedAt,
-    finishedAt: new Date().toISOString(),
     dns,
     email: email?.value ?? null,
     registration: registration.value,
     content: content.value,
-    pagespeed: pagespeed?.value ?? null,
-    pagespeedError: pagespeed?.error ?? null,
+    pagespeed: pagespeed.value,
+    pagespeedError: pagespeed.error,
     contentError: content.error,
   };
   const findings = buildFindings(measured);

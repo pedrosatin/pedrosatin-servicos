@@ -4,8 +4,6 @@ import type { AuditResult } from './types';
 
 const resultado = (parcial: Partial<AuditResult>): AuditResult => ({
   domain: 'exemplo.com.br',
-  startedAt: '2026-11-14T12:00:00.000Z',
-  finishedAt: '2026-11-14T12:00:30.000Z',
   dns: null,
   email: null,
   registration: null,

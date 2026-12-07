@@ -352,6 +352,12 @@ describe('audit handler', () => {
     expect(logged).toHaveBeenCalled();
   });
 
+  it('marks the response of a known CDN as compressed', async () => {
+    installFetch(() => new Response('<html></html>', { headers: { 'content-type': 'text/html', server: 'cloudflare' } }));
+    const body = await (await worker.fetch(auditRequest('203.0.113.90'), {})).json();
+    expect(body).toMatchObject({ contentEncoding: null, compressed: true });
+  });
+
   it('keeps the message of errors written for the client', async () => {
     installFetch((url) => new Response(null, { status: 302, headers: { location: `${url}x` } }));
     const body = await (await worker.fetch(auditRequest(), {})).json();

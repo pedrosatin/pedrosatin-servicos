@@ -7,8 +7,6 @@ import { HeroAnalysisSection } from './HeroAnalysisSection';
 
 const resultado = (parcial: Partial<AuditResult>): AuditResult => ({
   domain: 'exemplo.com.br',
-  startedAt: '2026-11-14T12:00:00.000Z',
-  finishedAt: '2026-11-14T12:00:30.000Z',
   dns: null,
   email: null,
   registration: null,
@@ -269,7 +267,7 @@ describe('HeroAnalysisSection: contagens do veredito', () => {
 
 describe('HeroAnalysisSection: screenshot do celular', () => {
   const captura = (screenshot: string | null): PageSpeedReport =>
-    ({ screenshot, screenshotSize: null, fetchedAt: '2026-11-14T12:00:00.000Z' }) as PageSpeedReport;
+    ({ screenshot, fetchedAt: '2026-11-14T12:00:00.000Z' }) as PageSpeedReport;
   const placeholder = 'A captura do seu site aparece aqui';
 
   test.each(['data:image/jpeg;base64,/9j/4AAQ', 'data:image/webp;base64,UklGRg=='])(
@@ -426,7 +424,6 @@ describe('HeroAnalysisSection: entrada do resultado', () => {
   const comCaptura = {
     mobile: {
       screenshot: 'data:image/jpeg;base64,/9j/4AAQ',
-      screenshotSize: null,
       fetchedAt: '2026-11-14T12:00:00.000Z',
     } as PageSpeedReport,
   };

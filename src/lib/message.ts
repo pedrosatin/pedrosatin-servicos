@@ -9,6 +9,9 @@ const mainProblems = ({ findings }: AuditResult): string[] =>
     .slice(0, 3)
     .map(({ title }, index) => `${index + 1}. ${title}`);
 
+export const contatoWhatsAppUrl = (): string =>
+  buildWhatsAppUrl('Olá Pedro, vim pela sua página de serviços.');
+
 export const auditWhatsAppUrl = (result: AuditResult | null, domain?: string): string => {
   if (!result) {
     const target = domain ? ` sobre o projeto ${domain}` : '';

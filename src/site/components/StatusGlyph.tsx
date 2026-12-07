@@ -6,7 +6,6 @@ const GLYPHS: Record<StepStatus, string> = {
   running: '···',
   done: 'ok',
   failed: 'falhou',
-  skipped: 'pulado',
 };
 
 export const StatusGlyph: React.FC<{ status: StepStatus }> = ({ status }) => (

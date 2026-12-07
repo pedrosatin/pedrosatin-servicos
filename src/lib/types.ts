@@ -2,16 +2,11 @@
 import type { AuditReport as ContentReport } from '../../shared/report-types';
 
 export interface DnsReport {
-  domain: string;
   resolves: boolean;
   a: string[];
-  aaaa: string[];
-  ns: string[];
   mx: string[];
   txt: string[];
-  cname: string[];
   hosting: string | null;
-  dnsProvider: string | null;
 }
 
 export interface EmailAuthReport {
@@ -24,21 +19,16 @@ export interface EmailAuthReport {
 
 export interface DomainRegistration {
   found: boolean;
-  domain: string;
   registrar: string | null;
   registeredAt: string | null;
   expiresAt: string | null;
-  changedAt: string | null;
   daysToExpire: number | null;
-  status: string[];
-  nameservers: string[];
   dnssec: boolean;
   source: 'registro.br' | 'rdap.org' | null;
 }
 
 interface FieldMetric {
   p75: number | null;
-  category: 'FAST' | 'AVERAGE' | 'SLOW' | null;
 }
 
 export interface PageSpeedReport {
@@ -51,24 +41,17 @@ export interface PageSpeedReport {
   };
   lab: {
     lcpMs: number | null;
-    fcpMs: number | null;
-    cls: number | null;
-    tbtMs: number | null;
-    speedIndexMs: number | null;
     serverResponseMs: number | null;
     totalBytes: number | null;
   };
   field: {
     available: boolean;
-    overall: 'FAST' | 'AVERAGE' | 'SLOW' | null;
     lcp: FieldMetric;
     cls: FieldMetric;
     inp: FieldMetric;
     origin: boolean;
   };
   screenshot: string | null;
-  screenshotSize: { width: number; height: number } | null;
-  opportunities: { title: string; savingsMs: number }[];
   fetchedAt: string;
 }
 
@@ -91,7 +74,7 @@ export interface Finding {
 export type StepId = 'dns' | 'registro' | 'email' | 'conteudo' | 'pagespeed';
 
 export type StepState =
-  | { status: 'pending' | 'running' | 'skipped'; detail: null; durationMs: null }
+  | { status: 'pending' | 'running'; detail: null; durationMs: null }
   | { status: 'done' | 'failed'; detail: string; durationMs: number };
 
 export type StepStatus = StepState['status'];
@@ -104,8 +87,6 @@ export type Verdict =
 
 export interface Measurements {
   domain: string;
-  startedAt: string;
-  finishedAt: string;
   dns: DnsReport | null;
   email: EmailAuthReport | null;
   registration: DomainRegistration | null;

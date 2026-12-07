@@ -11,17 +11,12 @@ import type { SourcesDeps } from './sources';
 import type { DnsReport } from './types';
 import { AUDIT_ENDPOINT } from './config';
 
-const dnsVazio = (domain: string): DnsReport => ({
-  domain,
+const dnsVazio = (): DnsReport => ({
   resolves: true,
   a: [],
-  aaaa: [],
-  ns: [],
   mx: [],
   txt: [],
-  cname: [],
   hosting: null,
-  dnsProvider: null,
 });
 
 const respostaJson = (body: unknown, status = 200): Response =>
@@ -79,13 +74,9 @@ describe('sources', () => {
       expect(urls).toHaveLength(6);
       expect(urls.every((url) => url.startsWith('https://doh.test/resolve?'))).toBe(true);
       expect(result).toMatchObject({
-        domain: 'example.com',
         resolves: true,
         a: ['93.184.216.34'],
-        aaaa: [],
-        ns: ['ns1.cloudflare.com'],
         hosting: 'Cloudflare',
-        dnsProvider: 'Cloudflare',
       });
     });
 
@@ -141,14 +132,10 @@ describe('sources', () => {
       expect(urls).toEqual(['https://rdap.org/domain/example.com']);
       expect(result).toEqual({
         found: true,
-        domain: 'example.com',
         registrar: 'Mock Registrar, Inc.',
         registeredAt: '2000-01-01T12:00:00Z',
         expiresAt: '2025-01-01T12:00:00Z',
-        changedAt: '2023-01-01T12:00:00Z',
         daysToExpire: 231,
-        status: ['clientTransferProhibited'],
-        nameservers: ['ns1.example.com', 'ns2.example.com'],
         dnssec: true,
         source: 'rdap.org',
       });
@@ -175,14 +162,10 @@ describe('sources', () => {
       expect(urls).toEqual(['https://rdap.registro.br/domain/example.com.br']);
       expect(result).toEqual({
         found: true,
-        domain: 'example.com.br',
         registrar: 'Registro.br (NIC.br)',
         registeredAt: '2010-01-01T12:00:00Z',
         expiresAt: '2024-06-15T12:00:00Z',
-        changedAt: null,
         daysToExpire: 31,
-        status: [],
-        nameservers: [],
         dnssec: false,
         source: 'registro.br',
       });
@@ -200,14 +183,10 @@ describe('sources', () => {
       expect(chamadas).toBe(1);
       expect(result).toEqual({
         found: false,
-        domain: 'missing.example',
         registrar: null,
         registeredAt: null,
         expiresAt: null,
-        changedAt: null,
         daysToExpire: null,
-        status: [],
-        nameservers: [],
         dnssec: false,
         source: 'rdap.org',
       });
@@ -225,7 +204,6 @@ describe('sources', () => {
       expect(chamadas).toBe(1);
       expect(result).toMatchObject({
         found: false,
-        domain: 'example.com',
         source: 'rdap.org',
       });
     });
@@ -239,7 +217,6 @@ describe('sources', () => {
 
       expect(result).toMatchObject({
         found: false,
-        domain: 'example.com.br',
         source: 'registro.br',
       });
     });
@@ -260,14 +237,14 @@ describe('sources', () => {
       const result = await fetchRegistration('example.com', depsDeTeste(fakeFetch));
 
       expect(chamadas).toBe(1);
-      expect(result).toMatchObject({ found: false, domain: 'example.com', source: 'rdap.org' });
+      expect(result).toMatchObject({ found: false, source: 'rdap.org' });
     });
   });
 
   describe('fetchEmailAuth', () => {
     it('consulta DoH injetado no apex e no DMARC', async () => {
       const urls: string[] = [];
-      const originalDns = dnsVazio('sub.example.com');
+      const originalDns = dnsVazio();
 
       const fakeFetch: typeof fetch = async (input) => {
         const url = String(input);
@@ -306,7 +283,7 @@ describe('sources', () => {
 
     it('mantém o DNS original quando a consulta do apex falha', async () => {
       const originalDns: DnsReport = {
-        ...dnsVazio('sub.example.com'),
+        ...dnsVazio(),
         txt: ['v=spf1 include:_spf.example.com ~all'],
       };
 
@@ -489,23 +466,14 @@ describe('sources', () => {
       });
       expect(result.lab).toEqual({
         lcpMs: 2400,
-        fcpMs: 1100,
-        cls: 0.04,
-        tbtMs: 180,
-        speedIndexMs: 2100,
         serverResponseMs: 320,
         totalBytes: 1_250_000,
       });
-      expect(result.opportunities).toEqual([
-        { title: 'Reduza JavaScript não usado', savingsMs: 900 },
-        { title: 'Elimine recursos que bloqueiam a renderização', savingsMs: 400 },
-      ]);
       expect(result.field).toEqual({
         available: true,
-        overall: 'AVERAGE',
-        lcp: { p75: 2800, category: 'AVERAGE' },
-        cls: { p75: 12, category: 'FAST' },
-        inp: { p75: 210, category: 'SLOW' },
+        lcp: { p75: 2800 },
+        cls: { p75: 12 },
+        inp: { p75: 210 },
         origin: false,
       });
       expect(result.screenshot).toBe('data:image/jpeg;base64,abc');
@@ -531,8 +499,7 @@ describe('sources', () => {
 
       expect(result.field.available).toBe(true);
       expect(result.field.origin).toBe(true);
-      expect(result.field.overall).toBe('AVERAGE');
-      expect(result.field.lcp).toEqual({ p75: 3100, category: 'AVERAGE' });
+      expect(result.field.lcp).toEqual({ p75: 3100 });
     });
 
     it('aborta quando a resposta ultrapassa o timeout', async () => {
