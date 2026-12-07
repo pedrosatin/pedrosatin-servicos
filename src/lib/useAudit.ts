@@ -1,5 +1,4 @@
 import { useCallback, useRef, useState } from 'react';
-import type { AuditOptions } from './audit';
 import { normalizeDomain } from './dominio';
 import { carregarAuditoria } from './fonteDaAuditoria';
 import type { AuditResult, AuditStep } from './types';
@@ -24,11 +23,9 @@ const withStep = (steps: AuditStep[], step: AuditStep): AuditStep[] =>
     ? steps.map((previous) => (previous.id === step.id ? step : previous))
     : [...steps, step];
 
-export const useAudit = (options: AuditOptions = {}): UseAuditReturn => {
+export const useAudit = (): UseAuditReturn => {
   const [state, setState] = useState<AuditState>(IDLE);
   const runId = useRef(0);
-  const optionsRef = useRef(options);
-  optionsRef.current = options;
 
   const start = useCallback(async (input: string): Promise<AuditResult | null> => {
     const domain = normalizeDomain(input);
@@ -43,11 +40,9 @@ export const useAudit = (options: AuditOptions = {}): UseAuditReturn => {
       setState((previous) => ({ ...previous, steps: createSteps(domain) }));
 
       const result = await runAudit(input, {
-        ...optionsRef.current,
         onStep: (step) => {
           if (stale()) return;
           setState((previous) => ({ ...previous, steps: withStep(previous.steps, step) }));
-          optionsRef.current.onStep?.(step);
         },
       });
 

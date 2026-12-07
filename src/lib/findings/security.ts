@@ -61,12 +61,7 @@ const checkPoweredBy = (content: ContentReport): Finding | null => {
 };
 
 const checkCompression = (content: ContentReport): Finding | null => {
-  const isCdn = content.server
-    ? /cloudflare|vercel|netlify|cloudfront|fastly|akamai/i.test(content.server)
-    : false;
-  const isCompressed = content.compressed || isCdn;
-
-  if (isCompressed) return null;
+  if (content.compressed) return null;
   return {
     id: 'sem-compressao',
     area: 'desempenho',

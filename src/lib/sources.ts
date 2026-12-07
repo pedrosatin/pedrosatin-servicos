@@ -104,16 +104,11 @@ export const fetchDns = async (
   const cnameTargets = recordsOf(cname, 'CNAME').map(withoutRootDot);
 
   return {
-    domain,
     resolves: a.length > 0 || aaaa.length > 0,
     a: recordsOf(a, 'A'),
-    aaaa: recordsOf(aaaa, 'AAAA'),
-    ns: nsNames,
     mx: recordsOf(mx, 'MX'),
     txt: recordsOf(txt, 'TXT').map(stripQuotes),
-    cname: cnameTargets,
     hosting: identifyProvider([...cnameTargets, ...nsNames]),
-    dnsProvider: identifyProvider(nsNames),
   };
 };
 
@@ -167,10 +162,7 @@ interface RdapEntity {
 }
 
 interface RdapDomain {
-  ldhName?: string;
   events?: RdapEvent[];
-  status?: string[];
-  nameservers?: { ldhName: string }[];
   entities?: RdapEntity[];
   secureDNS?: { delegationSigned?: boolean };
 }
@@ -197,14 +189,10 @@ export const fetchRegistration = async (
   const base = isBr ? 'https://rdap.registro.br' : 'https://rdap.org';
   const notFound: DomainRegistration = {
     found: false,
-    domain,
     registrar: null,
     registeredAt: null,
     expiresAt: null,
-    changedAt: null,
     daysToExpire: null,
-    status: [],
-    nameservers: [],
     dnssec: false,
     source,
   };
@@ -221,16 +209,12 @@ export const fetchRegistration = async (
 
     return {
       found: true,
-      domain: data.ldhName?.toLowerCase() ?? domain,
       registrar: isBr ? 'Registro.br (NIC.br)' : vcardName(registrar),
       registeredAt: eventDate(data.events, 'registration'),
       expiresAt,
-      changedAt: eventDate(data.events, 'last changed'),
       daysToExpire: expiresAt
         ? Math.round((new Date(expiresAt).getTime() - Date.now()) / 86_400_000)
         : null,
-      status: data.status ?? [],
-      nameservers: data.nameservers?.map((n) => n.ldhName.toLowerCase()) ?? [],
       dnssec: data.secureDNS?.delegationSigned === true,
       source,
     };
@@ -263,19 +247,14 @@ export const fetchContent = async (
 
 interface PsiAudit {
   numericValue?: number;
-  displayValue?: string;
-  score?: number | null;
-  title?: string;
-  details?: { data?: string; overallSavingsMs?: number; type?: string };
+  details?: { data?: string };
 }
 
 interface PsiMetric {
   percentile?: number;
-  category?: string;
 }
 
 interface PsiLoadingExperience {
-  overall_category?: string;
   metrics?: Record<string, PsiMetric>;
 }
 
@@ -286,7 +265,7 @@ interface PsiResponse {
     categories?: Record<string, { score?: number | null }>;
     audits?: Record<string, PsiAudit>;
     fullPageScreenshot?: {
-      screenshot?: { data?: string; width?: number; height?: number };
+      screenshot?: { data?: string };
     };
   };
   loadingExperience?: PsiLoadingExperience;
@@ -296,32 +275,13 @@ interface PsiResponse {
 const toScore = (value: number | null | undefined): number | null =>
   typeof value === 'number' ? Math.round(value * 100) : null;
 
-const toCategory = (value: string | undefined): 'FAST' | 'AVERAGE' | 'SLOW' | null =>
-  value === 'FAST' || value === 'AVERAGE' || value === 'SLOW' ? value : null;
-
 const readField = (experience: PsiLoadingExperience | undefined, key: string) => ({
   p75: experience?.metrics?.[key]?.percentile ?? null,
-  category: toCategory(experience?.metrics?.[key]?.category),
 });
 
-const pickScreenshot = (
-  data: PsiResponse,
-): Pick<PageSpeedReport, 'screenshot' | 'screenshotSize'> => {
-  const full = data.lighthouseResult?.fullPageScreenshot?.screenshot;
-
-  if (full?.data) {
-    return {
-      screenshot: full.data,
-      screenshotSize:
-        full.width && full.height ? { width: full.width, height: full.height } : null,
-    };
-  }
-
-  return {
-    screenshot: data.lighthouseResult?.audits?.['final-screenshot']?.details?.data ?? null,
-    screenshotSize: null,
-  };
-};
+const pickScreenshot = (data: PsiResponse): string | null =>
+  data.lighthouseResult?.fullPageScreenshot?.screenshot?.data ||
+  (data.lighthouseResult?.audits?.['final-screenshot']?.details?.data ?? null);
 
 const PAGESPEED_TENTATIVAS = 3;
 const PAGESPEED_TIMEOUT_MS = 60_000;
@@ -390,15 +350,6 @@ const mapearPageSpeedReport = (
   const hasPageData = (pageExperience?.metrics && Object.keys(pageExperience.metrics).length > 0) ?? false;
   const experience = hasPageData ? pageExperience : data.originLoadingExperience;
 
-  const opportunities = Object.values(audits)
-    .filter((audit) => (audit.details?.overallSavingsMs ?? 0) > 150 && audit.title)
-    .map((audit) => ({
-      title: audit.title as string,
-      savingsMs: Math.round(audit.details?.overallSavingsMs ?? 0),
-    }))
-    .sort((a, b) => b.savingsMs - a.savingsMs)
-    .slice(0, 5);
-
   return {
     strategy,
     scores: {
@@ -409,23 +360,17 @@ const mapearPageSpeedReport = (
     },
     lab: {
       lcpMs: numeric('largest-contentful-paint'),
-      fcpMs: numeric('first-contentful-paint'),
-      cls: numeric('cumulative-layout-shift'),
-      tbtMs: numeric('total-blocking-time'),
-      speedIndexMs: numeric('speed-index'),
       serverResponseMs: numeric('server-response-time'),
       totalBytes: numeric('total-byte-weight'),
     },
     field: {
       available: Boolean(experience?.metrics && Object.keys(experience.metrics).length > 0),
-      overall: toCategory(experience?.overall_category),
       lcp: readField(experience, 'LARGEST_CONTENTFUL_PAINT_MS'),
       cls: readField(experience, 'CUMULATIVE_LAYOUT_SHIFT_SCORE'),
       inp: readField(experience, 'INTERACTION_TO_NEXT_PAINT'),
       origin: !hasPageData,
     },
-    ...pickScreenshot(data),
-    opportunities,
+    screenshot: pickScreenshot(data),
     fetchedAt: new Date().toISOString(),
   };
 };
