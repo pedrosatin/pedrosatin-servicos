@@ -1,5 +1,4 @@
-
-import { buildFindings, scoreFromFindings } from './findings';
+import { buildFindings, verdictFor } from './findings';
 import {
   fetchContent,
   fetchDns,
@@ -9,194 +8,131 @@ import {
 } from './sources';
 import { avisoDeRedeSocial, isValidDomain, normalizeDomain } from './dominio';
 import { plural } from './format';
-import type { AuditResult, AuditStep } from './types';
+import type { AuditResult, AuditStep, DnsReport, PageSpeedReport, StepId } from './types';
 
-export const createSteps = (domain: string): AuditStep[] => [
-  {
-    id: 'dns',
-    label: 'Resolvendo DNS',
-    command: `dig ${domain} A NS MX TXT`,
-    status: 'pending',
-    detail: null,
-    durationMs: null,
-  },
-  {
-    id: 'registro',
-    label: 'Consultando registro do domínio',
-    command: `rdap ${domain}`,
-    status: 'pending',
-    detail: null,
-    durationMs: null,
-  },
-  {
-    id: 'email',
-    label: 'Verificando SPF e DMARC',
-    command: `dig _dmarc.${domain} TXT`,
-    status: 'pending',
-    detail: null,
-    durationMs: null,
-  },
-  {
-    id: 'conteudo',
-    label: 'Analisando HTML, robots.txt e sitemap',
-    command: `audit --html --robots --sitemap https://${domain}`,
-    status: 'pending',
-    detail: null,
-    durationMs: null,
-  },
-  {
-    id: 'pagespeed',
-    label: 'Medindo com o PageSpeed Insights do Google',
-    command: `pagespeed --strategy=mobile https://${domain}`,
-    status: 'pending',
-    detail: null,
-    durationMs: null,
-  },
-];
+const stepsById = (domain: string): Record<StepId, AuditStep> => {
+  const step = (id: StepId, label: string, command: string): AuditStep => ({
+    id, label, command, status: 'pending', detail: null, durationMs: null,
+  });
+  return {
+    dns: step('dns', 'Resolvendo DNS', `dig ${domain} A NS MX TXT`),
+    registro: step('registro', 'Consultando registro do domínio', `rdap ${domain}`),
+    email: step('email', 'Verificando SPF e DMARC', `dig _dmarc.${domain} TXT`),
+    conteudo: step('conteudo', 'Analisando HTML, robots.txt e sitemap', `audit --html --robots --sitemap https://${domain}`),
+    pagespeed: step('pagespeed', 'Medindo com o PageSpeed Insights do Google', `pagespeed --strategy=mobile https://${domain}`),
+  };
+};
+
+export const createSteps = (domain: string): AuditStep[] => Object.values(stepsById(domain));
 
 export interface AuditOptions {
   onStep?: (step: AuditStep) => void;
+  strategy?: PageSpeedReport['strategy'];
+  includePageSpeed?: boolean;
 }
 
+type Outcome<T> = { value: T; error: null } | { value: null; error: string };
+
 const runStep = async <T,>(
-  id: string,
-  label: string,
-  command: string,
+  step: AuditStep,
   task: () => Promise<T>,
   describe: (value: T) => string,
-  onStep?: (step: AuditStep) => void,
-): Promise<{ value: T | null; error: string | null }> => {
+  onStep: AuditOptions['onStep'],
+): Promise<Outcome<T>> => {
   const started = Date.now();
+  const { id, label, command } = step;
+  const finish = (status: 'done' | 'failed', detail: string) =>
+    onStep?.({ id, label, command, status, detail, durationMs: Date.now() - started });
   onStep?.({ id, label, command, status: 'running', detail: null, durationMs: null });
 
   try {
     const value = await task();
-    onStep?.({
-      id,
-      label,
-      command,
-      status: 'done',
-      detail: describe(value),
-      durationMs: Date.now() - started,
-    });
+    finish('done', describe(value));
     return { value, error: null };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Falha inesperada.';
-    onStep?.({
-      id,
-      label,
-      command,
-      status: 'failed',
-      detail: message,
-      durationMs: Date.now() - started,
-    });
+    finish('failed', message);
     return { value: null, error: message };
   }
 };
 
+const describeDns = ({ resolves, a, mx, hosting }: DnsReport): string => {
+  if (!resolves) return 'O domínio não resolve para nenhum endereço IP.';
+  const registros = `${a.length} ${plural(a.length, 'registro A', 'registros A')}`;
+  return `${registros}${hosting ? ` · ${hosting}` : ''}${mx.length ? ` · ${mx.length} MX` : ' · sem MX'}`;
+};
+
 export const runAudit = async (
   rawInput: string,
-  options: AuditOptions = {},
+  { onStep, strategy = 'mobile', includePageSpeed = true }: AuditOptions = {},
 ): Promise<AuditResult> => {
   const domain = normalizeDomain(rawInput);
-  const { onStep } = options;
-
   const avisoRedeSocial = avisoDeRedeSocial(rawInput);
   if (avisoRedeSocial) throw new Error(avisoRedeSocial);
+  if (!isValidDomain(domain)) throw new Error('Endereço inválido. Use o formato exemplo.com.br');
 
-  if (!isValidDomain(domain)) {
-    throw new Error('Endereço inválido. Use o formato exemplo.com.br');
-  }
+  const startedAt = new Date().toISOString();
+  const steps = stepsById(domain);
+  const dns = (await runStep(steps.dns, () => fetchDns(domain), describeDns, onStep)).value;
 
-  const steps = createSteps(domain);
-  const stepOf = (id: string): AuditStep => steps.find((s) => s.id === id) as AuditStep;
-
-  const dnsStep = stepOf('dns');
-  const dnsOutcome = await runStep(
-    dnsStep.id,
-    dnsStep.label,
-    dnsStep.command,
-    () => fetchDns(domain),
-    (dns) =>
-      dns.resolves
-        ? `${dns.a.length} ${plural(dns.a.length, 'registro A', 'registros A')}${dns.hosting ? ` · ${dns.hosting}` : ''}${dns.mx.length ? ` · ${dns.mx.length} MX` : ' · sem MX'}`
-        : 'O domínio não resolve para nenhum endereço IP.',
-    onStep,
-  );
-  const dns = dnsOutcome.value;
-
-  const registroStep = stepOf('registro');
-  const emailStep = stepOf('email');
-  const conteudoStep = stepOf('conteudo');
-
-  const [registrationOutcome, emailOutcome, contentOutcome] = await Promise.all([
+  const [registration, email, content] = await Promise.all([
     runStep(
-      registroStep.id,
-      registroStep.label,
-      registroStep.command,
+      steps.registro,
       () => fetchRegistration(domain),
-      (registration) =>
-        registration.found
-          ? `${registration.registrar ?? 'registrador não informado'}${registration.expiresAt ? ` · vence em ${new Date(registration.expiresAt).toLocaleDateString('pt-BR')}` : ''}`
+      ({ found, registrar, expiresAt }) =>
+        found
+          ? `${registrar ?? 'registrador não informado'}${expiresAt ? ` · vence em ${new Date(expiresAt).toLocaleDateString('pt-BR')}` : ''}`
           : 'Domínio não consta como registrado.',
       onStep,
     ),
-    dns
-      ? runStep(
-          emailStep.id,
-          emailStep.label,
-          emailStep.command,
-          () => fetchEmailAuth(domain, dns),
-          (email) =>
-            email.hasMx
-              ? `SPF ${email.spf ? 'presente' : 'ausente'} · DMARC ${email.dmarc ? `p=${email.dmarcPolicy ?? '?'}` : 'ausente'}`
-              : 'O domínio não recebe e-mails.',
-          onStep,
-        )
-      : Promise.resolve({ value: null, error: 'DNS indisponível.' }),
+    dns &&
+      runStep(
+        steps.email,
+        () => fetchEmailAuth(domain, dns),
+        ({ hasMx, spf, dmarc, dmarcPolicy }) =>
+          hasMx
+            ? `SPF ${spf ? 'presente' : 'ausente'} · DMARC ${dmarc ? `p=${dmarcPolicy ?? '?'}` : 'ausente'}`
+            : 'O domínio não recebe e-mails.',
+        onStep,
+      ),
     runStep(
-      conteudoStep.id,
-      conteudoStep.label,
-      conteudoStep.command,
+      steps.conteudo,
       () => fetchContent(domain),
-      (content) =>
-        `HTTP ${content.status}${content.html?.platform ? ` · ${content.html.platform}` : ''} · ${content.html?.wordCount ?? 0} palavras no HTML`,
+      ({ status, html }) =>
+        `HTTP ${status}${html?.platform ? ` · ${html.platform}` : ''} · ${html?.wordCount ?? 0} palavras no HTML`,
       onStep,
     ),
   ]);
 
-  const pagespeedStep = stepOf('pagespeed');
-  const pagespeedOutcome = await runStep(
-    pagespeedStep.id,
-    pagespeedStep.label,
-    pagespeedStep.command,
-    () => fetchPageSpeed(domain, 'mobile'),
-    (report) =>
-      `desempenho ${report.scores.performance ?? '—'}/100 · SEO ${report.scores.seo ?? '—'}/100${report.field.available ? ' · com dados de usuários reais' : ' · sem amostra de campo'}`,
-    onStep,
-  );
+  if (!includePageSpeed) onStep?.({ ...steps.pagespeed, status: 'skipped', detail: null, durationMs: null });
+  const pagespeed = includePageSpeed
+    ? await runStep(
+        steps.pagespeed,
+        () => fetchPageSpeed(domain, strategy),
+        ({ scores, field }) =>
+          `desempenho ${scores.performance ?? '—'}/100 · SEO ${scores.seo ?? '—'}/100${field.available ? ' · com dados de usuários reais' : ' · sem amostra de campo'}`,
+        onStep,
+      )
+    : null;
 
-  const missing: string[] = [];
-  if (!dns) missing.push('resolução de DNS');
-  if (contentOutcome.error) missing.push('leitura do HTML, robots.txt e sitemap');
-  if (pagespeedOutcome.error) missing.push('medição do Google (PageSpeed)');
+  const missing = [
+    !dns && 'resolução de DNS',
+    content.error && 'leitura do HTML, robots.txt e sitemap',
+    pagespeed?.error && 'medição do Google (PageSpeed)',
+  ].filter((item): item is string => Boolean(item));
 
-  const coverage = { complete: missing.length === 0, missing };
-
-  const partial: AuditResult = {
+  const measured = {
     domain,
-    coverage,
+    startedAt,
+    finishedAt: new Date().toISOString(),
     dns,
-    email: emailOutcome.value,
-    registration: registrationOutcome.value,
-    content: contentOutcome.value,
-    pagespeed: pagespeedOutcome.value,
-    pagespeedError: pagespeedOutcome.error,
-    contentError: contentOutcome.error,
-    findings: [],
-    score: null,
+    email: email?.value ?? null,
+    registration: registration.value,
+    content: content.value,
+    pagespeed: pagespeed?.value ?? null,
+    pagespeedError: pagespeed?.error ?? null,
+    contentError: content.error,
   };
-
-  const findings = buildFindings(partial);
-  return { ...partial, findings, score: scoreFromFindings(findings, coverage) };
+  const findings = buildFindings(measured);
+  return { ...measured, findings, verdict: verdictFor(findings, missing) };
 };

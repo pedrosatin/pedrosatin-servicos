@@ -170,6 +170,25 @@ describe('buildSecurityFindings', () => {
         id: 'sem-compressao'
       }));
     });
+
+    it('does not push sem-compressao when server is a known CDN', () => {
+      const result = {
+        content: {
+          servedOverHttps: true,
+          securityHeaders: { hsts: true },
+          compressed: false,
+          server: 'cloudflare',
+          cacheControl: 'max-age=3600',
+          redirects: []
+        }
+      } as unknown as AuditResult;
+
+      const findings = buildSecurityFindings(result);
+
+      expect(findings).not.toContainEqual(expect.objectContaining({
+        id: 'sem-compressao'
+      }));
+    });
   });
 
   describe('Cache Control', () => {

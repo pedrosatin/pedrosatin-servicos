@@ -1,15 +1,15 @@
 export const SECOES_DA_PAGINA = [
-  { id: 'comparacao', palavra: 'comparação' },
-  { id: 'achados', palavra: 'achados' },
-  { id: 'resolvo', palavra: 'serviços' },
-  { id: 'google', palavra: 'google' },
-  { id: 'dominio', palavra: 'domínio' },
-  { id: 'condicoes', palavra: 'condições' },
-  { id: 'sobre', palavra: 'sobre' },
-  { id: 'trabalhos', palavra: 'trabalhos' },
-  { id: 'atendimento', palavra: 'orçamento' },
-  { id: 'faq', palavra: 'perguntas' },
-  { id: 'contato', palavra: 'contato' },
+  { id: 'comparacao', palavra: 'comparação', condicional: true },
+  { id: 'achados', palavra: 'achados', condicional: true },
+  { id: 'resolvo', palavra: 'serviços', condicional: false },
+  { id: 'google', palavra: 'google', condicional: false },
+  { id: 'dominio', palavra: 'domínio', condicional: false },
+  { id: 'condicoes', palavra: 'condições', condicional: false },
+  { id: 'sobre', palavra: 'sobre', condicional: false },
+  { id: 'trabalhos', palavra: 'trabalhos', condicional: false },
+  { id: 'atendimento', palavra: 'orçamento', condicional: false },
+  { id: 'faq', palavra: 'perguntas', condicional: false },
+  { id: 'contato', palavra: 'contato', condicional: false },
 ] as const;
 
 export type IdSecaoDaPagina = (typeof SECOES_DA_PAGINA)[number]['id'];

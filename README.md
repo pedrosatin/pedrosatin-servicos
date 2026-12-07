@@ -37,7 +37,8 @@ Node 26 is Current, not LTS, and won't hit LTS until October 2026. A page
 selling stability shouldn't run on a line that's still taking behavior
 changes; the switch in October is a one-line edit to `.nvmrc`.
 
-Design decisions live in `docs/adr/`.
+Design decisions and measurements live in `LANDING_FINAL.md`; project
+requirements are in `CONTEXT.md`.
 
 ## The HTML ships pre-rendered
 
