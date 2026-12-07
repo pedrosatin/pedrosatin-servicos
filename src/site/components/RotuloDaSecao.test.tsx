@@ -61,8 +61,7 @@ const resultadoExemplo: AuditResult = {
   pagespeed: pageSpeedExemplo,
   pagespeedError: null,
   contentError: null,
-  score: null,
-  coverage: { complete: true, missing: [] },
+  verdict: { kind: 'scored', value: 100, label: 'Bem resolvido' },
   findings: [],
 };
 
@@ -73,8 +72,7 @@ const casos: Array<[IdSecaoDaPagina, () => ReturnType<typeof render>]> = [
       render(
         <CompareSection
           mobile={pageSpeedExemplo}
-          desktop={null}
-          desktopState="idle"
+          desktop={{ status: 'idle' }}
           result={resultadoExemplo}
         />,
       ),

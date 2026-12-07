@@ -1,4 +1,5 @@
-import type { AuditResult, Finding, ContentReport, HtmlReport } from "../types";
+import type { Measurements, Finding, ContentReport, HtmlReport } from "../types";
+import { isFinding } from "./isFinding";
 import { formatBytes, plural } from "../format";
 
 const LIMITE_LEITURA_HTML = 3_000_000;
@@ -6,14 +7,9 @@ const LIMITE_LEITURA_HTML = 3_000_000;
 const NOINDEX_ACTION_MESSAGE =
   "Essa tag remove a página dos resultados do Google mesmo que todo o resto esteja correto. Costuma ser resquício de ambiente de testes.";
 
-const checkRobots = (
-  content: ContentReport | null,
-  html: HtmlReport | null,
-): Finding[] => {
-  const out: Finding[] = [];
-
-  if (content?.robots?.blocksAll) {
-    out.push({
+const checkRobotsTxt = (content: ContentReport): Finding | null => {
+  if (content.robots?.blocksAll) {
+    return {
       id: "robots-bloqueia",
       area: "indexacao",
       severity: "critical",
@@ -21,38 +17,33 @@ const checkRobots = (
       evidence: 'O arquivo contém "Disallow: /" para todos os robôs.',
       action:
         "Enquanto essa linha existir, o Google é instruído a não rastrear nenhuma página. É a causa mais comum de site que some da busca.",
-    });
-  } else if (content?.robots?.found === false) {
-    out.push({
-      id: "robots-ausente",
-      area: "indexacao",
-      severity: "info",
-      title: "Sem arquivo robots.txt",
-      evidence: `Nenhum robots.txt encontrado em ${content.finalUrl}robots.txt.`,
-      action:
-        "Não impede a indexação, mas é onde se aponta o sitemap para os buscadores.",
-    });
+    };
   }
-
-  if (html?.robotsMeta && /noindex/i.test(html.robotsMeta)) {
-    out.push({
-      id: "meta-noindex",
-      area: "indexacao",
-      severity: "critical",
-      title: "A página pede para não ser indexada",
-      evidence: `A meta tag robots contém "${html.robotsMeta}".`,
-      action: NOINDEX_ACTION_MESSAGE,
-    });
-  }
-
-  return out;
+  if (content.robots?.found !== false) return null;
+  return {
+    id: "robots-ausente",
+    area: "indexacao",
+    severity: "info",
+    title: "Sem arquivo robots.txt",
+    evidence: `Nenhum robots.txt encontrado em ${content.finalUrl}robots.txt.`,
+    action:
+      "Não impede a indexação, mas é onde se aponta o sitemap para os buscadores.",
+  };
 };
 
-const checkSitemap = (
-  content: ContentReport | null,
-): Finding | undefined => {
-  if (!content) return undefined;
+const checkRobotsMeta = (html: HtmlReport): Finding | null => {
+  if (!html.robotsMeta || !/noindex/i.test(html.robotsMeta)) return null;
+  return {
+    id: "meta-noindex",
+    area: "indexacao",
+    severity: "critical",
+    title: "A página pede para não ser indexada",
+    evidence: `A meta tag robots contém "${html.robotsMeta}".`,
+    action: NOINDEX_ACTION_MESSAGE,
+  };
+};
 
+const checkSitemap = (content: ContentReport): Finding => {
   if (!content.sitemap.found && content.sitemap.error) {
     return {
       id: "sitemap-nao-verificado",
@@ -87,12 +78,9 @@ const checkSitemap = (
   };
 };
 
-const checkMetaTags = (html: HtmlReport | null): Finding[] => {
-  if (!html) return [];
-  const out: Finding[] = [];
-
+const checkTitle = (html: HtmlReport): Finding | null => {
   if (!html.title) {
-    out.push({
+    return {
       id: "title-ausente",
       area: "indexacao",
       severity: "critical",
@@ -100,9 +88,10 @@ const checkMetaTags = (html: HtmlReport | null): Finding[] => {
       evidence: "Nenhuma tag <title> foi encontrada no HTML.",
       action:
         "O título é a linha azul clicável no Google. Sem ele, o buscador inventa um texto a partir da página.",
-    });
-  } else if (html.titleLength > 65) {
-    out.push({
+    };
+  }
+  if (html.titleLength > 65) {
+    return {
       id: "title-longo",
       area: "indexacao",
       severity: "warning",
@@ -110,9 +99,10 @@ const checkMetaTags = (html: HtmlReport | null): Finding[] => {
       evidence: `${html.titleLength} caracteres: "${html.title}".`,
       action:
         "Acima de aproximadamente 60 caracteres o Google corta o texto no meio.",
-    });
-  } else if (html.titleLength < 20) {
-    out.push({
+    };
+  }
+  if (html.titleLength < 20) {
+    return {
       id: "title-curto",
       area: "indexacao",
       severity: "warning",
@@ -120,11 +110,14 @@ const checkMetaTags = (html: HtmlReport | null): Finding[] => {
       evidence: `Apenas ${html.titleLength} caracteres: "${html.title}".`,
       action:
         "Sobra espaço para incluir a atividade e a cidade, que é o que as pessoas realmente digitam na busca.",
-    });
+    };
   }
+  return null;
+};
 
+const checkDescription = (html: HtmlReport): Finding | null => {
   if (!html.metaDescription) {
-    out.push({
+    return {
       id: "description-ausente",
       area: "indexacao",
       severity: "warning",
@@ -132,51 +125,50 @@ const checkMetaTags = (html: HtmlReport | null): Finding[] => {
       evidence: "Nenhuma meta description no HTML.",
       action:
         "É o parágrafo exibido abaixo do título no Google. Sem ele o buscador recorta uma frase qualquer da página.",
-    });
-  } else if (html.metaDescriptionLength > 165) {
-    out.push({
+    };
+  }
+  if (html.metaDescriptionLength > 165) {
+    return {
       id: "description-longa",
       area: "indexacao",
       severity: "info",
       title: "Descrição maior que o espaço disponível",
       evidence: `${html.metaDescriptionLength} caracteres; o Google exibe cerca de 155.`,
       action: "O texto final aparece cortado com reticências.",
-    });
+    };
   }
-
-  if (!html.canonical) {
-    out.push({
-      id: "canonical-ausente",
-      area: "indexacao",
-      severity: "warning",
-      title: "Sem URL canônica declarada",
-      evidence: 'Nenhuma tag <link rel="canonical"> na página.',
-      action:
-        "Com www e sem www, com e sem barra final, o mesmo conteúdo vira várias URLs para o Google. A canônica diz qual é a oficial.",
-    });
-  }
-
-  if (!html.lang) {
-    out.push({
-      id: "lang-ausente",
-      area: "conteudo",
-      severity: "info",
-      title: "Idioma da página não declarado",
-      evidence: "A tag <html> não traz o atributo lang.",
-      action:
-        "Ajuda o Google a servir o site para buscas em português e orienta leitores de tela.",
-    });
-  }
-
-  return out;
+  return null;
 };
 
-const checkHeadingsAndContent = (html: HtmlReport | null): Finding[] => {
-  if (!html) return [];
-  const out: Finding[] = [];
+const checkCanonical = (html: HtmlReport): Finding | null => {
+  if (html.canonical) return null;
+  return {
+    id: "canonical-ausente",
+    area: "indexacao",
+    severity: "warning",
+    title: "Sem URL canônica declarada",
+    evidence: 'Nenhuma tag <link rel="canonical"> na página.',
+    action:
+      "Com www e sem www, com e sem barra final, o mesmo conteúdo vira várias URLs para o Google. A canônica diz qual é a oficial.",
+  };
+};
 
+const checkLang = (html: HtmlReport): Finding | null => {
+  if (html.lang) return null;
+  return {
+    id: "lang-ausente",
+    area: "conteudo",
+    severity: "info",
+    title: "Idioma da página não declarado",
+    evidence: "A tag <html> não traz o atributo lang.",
+    action:
+      "Ajuda o Google a servir o site para buscas em português e orienta leitores de tela.",
+  };
+};
+
+const checkH1 = (html: HtmlReport): Finding | null => {
   if (html.h1.length === 0) {
-    out.push({
+    return {
       id: "h1-ausente",
       area: "indexacao",
       severity: "warning",
@@ -184,9 +176,10 @@ const checkHeadingsAndContent = (html: HtmlReport | null): Finding[] => {
       evidence: "Nenhuma tag <h1> encontrada no HTML entregue.",
       action:
         "O H1 é o principal sinal de assunto da página. Em sites feitos por construtores visuais, é comum o texto virar apenas um <div> estilizado.",
-    });
-  } else if (html.h1.length > 1) {
-    out.push({
+    };
+  }
+  if (html.h1.length > 1) {
+    return {
       id: "h1-multiplo",
       area: "indexacao",
       severity: "info",
@@ -196,26 +189,25 @@ const checkHeadingsAndContent = (html: HtmlReport | null): Finding[] => {
         .map((text) => `"${text}"`)
         .join(", "),
       action: "Vários H1 diluem o assunto central da página.",
-    });
+    };
   }
-
-  if (html.wordCount < 200) {
-    out.push({
-      id: "conteudo-dependente-js",
-      area: "conteudo",
-      severity: html.wordCount < 60 ? "critical" : "warning",
-      title: "Quase nenhum texto no HTML inicial",
-      evidence: `O HTML entregue ao robô tem ${html.wordCount} palavras${html.platform ? ` (plataforma: ${html.platform})` : ""}.`,
-      action:
-        "Se o conteúdo só aparece depois que o JavaScript roda, o Google precisa de uma segunda visita para enxergá-lo — e nem sempre ela acontece.",
-    });
-  }
-
-  return out;
+  return null;
 };
 
-const checkStructuredData = (html: HtmlReport | null): Finding | undefined => {
-  if (!html) return undefined;
+const checkWordCount = (html: HtmlReport): Finding | null => {
+  if (html.wordCount >= 200) return null;
+  return {
+    id: "conteudo-dependente-js",
+    area: "conteudo",
+    severity: html.wordCount < 60 ? "critical" : "warning",
+    title: "Quase nenhum texto no HTML inicial",
+    evidence: `O HTML entregue ao robô tem ${html.wordCount} palavras${html.platform ? ` (plataforma: ${html.platform})` : ""}.`,
+    action:
+      "Se o conteúdo só aparece depois que o JavaScript roda, o Google precisa de uma segunda visita para enxergá-lo — e nem sempre ela acontece.",
+  };
+};
+
+const checkStructuredData = (html: HtmlReport): Finding | null => {
   if (html.jsonLdTypes.length === 0) {
     return {
       id: "sem-dados-estruturados",
@@ -237,8 +229,7 @@ const checkStructuredData = (html: HtmlReport | null): Finding | undefined => {
   };
 };
 
-const checkSocial = (html: HtmlReport | null): Finding | undefined => {
-  if (!html) return undefined;
+const checkSocial = (html: HtmlReport): Finding | null => {
   if (!html.openGraph.title || !html.openGraph.image) {
     return {
       id: "og-ausente",
@@ -250,11 +241,10 @@ const checkSocial = (html: HtmlReport | null): Finding | undefined => {
         "Ao colar o endereço no WhatsApp ou no Instagram, aparece só a URL crua em vez de imagem e descrição.",
     };
   }
-  return undefined;
+  return null;
 };
 
-const checkMobile = (html: HtmlReport | null): Finding | undefined => {
-  if (!html) return undefined;
+const checkMobile = (html: HtmlReport): Finding | null => {
   if (!html.viewport) {
     return {
       id: "viewport-ausente",
@@ -277,88 +267,84 @@ const checkMobile = (html: HtmlReport | null): Finding | undefined => {
         "Bloquear o zoom prejudica quem tem baixa visão e é apontado como falha de acessibilidade nas auditorias do Google.",
     };
   }
-  return undefined;
+  return null;
 };
 
-const checkAssets = (html: HtmlReport | null): Finding[] => {
-  if (!html) return [];
-  const out: Finding[] = [];
-
-  if (html.images.total > 0 && html.images.withoutAlt > 0) {
-    out.push({
-      id: "imagens-sem-alt",
-      area: "conteudo",
-      severity: "info",
-      title: `${html.images.withoutAlt} de ${html.images.total} ${plural(html.images.total, "imagem", "imagens")} sem texto alternativo`,
-      evidence: "Imagens sem atributo alt no HTML.",
-      action:
-        "O texto alternativo é o que leitores de tela anunciam e o que permite a imagem aparecer na busca do Google.",
-    });
-  }
-
-  if (html.images.total > 0 && html.images.withoutDimensions > 0) {
-    out.push({
-      id: "imagens-sem-dimensao",
-      area: "desempenho",
-      severity: "warning",
-      title: `${html.images.withoutDimensions} ${plural(html.images.withoutDimensions, "imagem", "imagens")} sem largura e altura definidas`,
-      evidence: "Imagens sem os atributos width e height.",
-      action:
-        'O navegador não reserva o espaço e a página "pula" enquanto carrega, o que faz o visitante clicar no lugar errado.',
-    });
-  }
-
-  if (html.scripts.blocking > 0) {
-    out.push({
-      id: "scripts-bloqueantes",
-      area: "desempenho",
-      severity: html.scripts.blocking > 3 ? "warning" : "info",
-      title: `${html.scripts.blocking} ${plural(html.scripts.blocking, "script trava", "scripts travam")} a exibição da página`,
-      evidence: `${html.scripts.total} ${plural(html.scripts.total, "script", "scripts")} no total, ${html.scripts.external} ${plural(html.scripts.external, "externo", "externos")}, ${html.scripts.blocking} sem async nem defer.`,
-      action:
-        "Cada um precisa ser baixado e executado antes de o conteúdo aparecer. Marcar como defer costuma resolver.",
-    });
-  }
-
-  if (html.bytes > 500_000) {
-    out.push({
-      id: "html-pesado",
-      area: "desempenho",
-      severity: "warning",
-      title: "HTML muito grande",
-      evidence: `O documento tem ${html.bytes >= LIMITE_LEITURA_HTML ? `mais de ${formatBytes(LIMITE_LEITURA_HTML)}` : formatBytes(html.bytes)} antes de imagens, scripts e estilos.`,
-      action:
-        "Documentos acima de 500 KB atrasam a primeira renderização em redes móveis.",
-    });
-  }
-
-  return out;
+const checkImageAlt = (html: HtmlReport): Finding | null => {
+  if (!(html.images.total > 0 && html.images.withoutAlt > 0)) return null;
+  return {
+    id: "imagens-sem-alt",
+    area: "conteudo",
+    severity: "info",
+    title: `${html.images.withoutAlt} de ${html.images.total} ${plural(html.images.total, "imagem", "imagens")} sem texto alternativo`,
+    evidence: "Imagens sem atributo alt no HTML.",
+    action:
+      "O texto alternativo é o que leitores de tela anunciam e o que permite a imagem aparecer na busca do Google.",
+  };
 };
 
-export const buildContentFindings = (result: AuditResult): Finding[] => {
-  const { content } = result;
-  const html = content?.html ?? null;
+const checkImageDimensions = (html: HtmlReport): Finding | null => {
+  if (!(html.images.total > 0 && html.images.withoutDimensions > 0)) return null;
+  return {
+    id: "imagens-sem-dimensao",
+    area: "desempenho",
+    severity: "warning",
+    title: `${html.images.withoutDimensions} ${plural(html.images.withoutDimensions, "imagem", "imagens")} sem largura e altura definidas`,
+    evidence: "Imagens sem os atributos width e height.",
+    action:
+      'O navegador não reserva o espaço e a página "pula" enquanto carrega, o que faz o visitante clicar no lugar errado.',
+  };
+};
 
-  const out: Finding[] = [
-    ...checkRobots(content, html),
+const checkBlockingScripts = (html: HtmlReport): Finding | null => {
+  if (html.scripts.blocking <= 0) return null;
+  return {
+    id: "scripts-bloqueantes",
+    area: "desempenho",
+    severity: html.scripts.blocking > 3 ? "warning" : "info",
+    title: `${html.scripts.blocking} ${plural(html.scripts.blocking, "script trava", "scripts travam")} a exibição da página`,
+    evidence: `${html.scripts.total} ${plural(html.scripts.total, "script", "scripts")} no total, ${html.scripts.external} ${plural(html.scripts.external, "externo", "externos")}, ${html.scripts.blocking} sem async nem defer.`,
+    action:
+      "Cada um precisa ser baixado e executado antes de o conteúdo aparecer. Marcar como defer costuma resolver.",
+  };
+};
+
+const checkHtmlWeight = (html: HtmlReport): Finding | null => {
+  if (html.bytes <= 500_000) return null;
+  return {
+    id: "html-pesado",
+    area: "desempenho",
+    severity: "warning",
+    title: "HTML muito grande",
+    evidence: `O documento tem ${html.bytes >= LIMITE_LEITURA_HTML ? `mais de ${formatBytes(LIMITE_LEITURA_HTML)}` : formatBytes(html.bytes)} antes de imagens, scripts e estilos.`,
+    action:
+      "Documentos acima de 500 KB atrasam a primeira renderização em redes móveis.",
+  };
+};
+
+export const buildContentFindings = ({ content }: Measurements): Finding[] => {
+  if (!content) return [];
+  const { html } = content;
+  const htmlChecks = [
+    checkTitle,
+    checkDescription,
+    checkCanonical,
+    checkLang,
+    checkH1,
+    checkWordCount,
+    checkStructuredData,
+    checkSocial,
+    checkMobile,
+    checkImageAlt,
+    checkImageDimensions,
+    checkBlockingScripts,
+    checkHtmlWeight,
   ];
 
-  const sitemap = checkSitemap(content);
-  if (sitemap) out.push(sitemap);
-
-  out.push(...checkMetaTags(html));
-  out.push(...checkHeadingsAndContent(html));
-
-  const structured = checkStructuredData(html);
-  if (structured) out.push(structured);
-
-  const social = checkSocial(html);
-  if (social) out.push(social);
-
-  const mobile = checkMobile(html);
-  if (mobile) out.push(mobile);
-
-  out.push(...checkAssets(html));
-
-  return out;
+  return [
+    checkRobotsTxt(content),
+    html && checkRobotsMeta(html),
+    checkSitemap(content),
+    ...(html ? htmlChecks.map((check) => check(html)) : []),
+  ].filter(isFinding);
 };

@@ -66,8 +66,7 @@ describe('auditoria de dev', () => {
 
     const resultado = await auditoriaDeDev.runAudit('qualquer');
 
-    expect(resultado.score).toBeNull();
-    expect(resultado.coverage.complete).toBe(false);
+    expect(resultado.verdict.kind).toBe('incomplete');
     await expect(auditoriaDeDev.fetchPageSpeed(DOMINIO_LONGO)).rejects.toThrow();
   });
 

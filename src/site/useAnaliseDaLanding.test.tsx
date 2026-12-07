@@ -59,8 +59,7 @@ const resultado = (domain: string, comPagespeed: boolean): AuditResult => ({
   pagespeed: comPagespeed ? pagespeed('mobile') : null,
   pagespeedError: null,
   contentError: null,
-  score: null,
-  coverage: { complete: true, missing: [] },
+  verdict: { kind: 'scored', value: 100, label: 'Bem resolvido' },
   findings: achados,
 });
 
@@ -87,7 +86,7 @@ const useAuditFalso = (): useAudit.UseAuditReturn => {
     });
   };
 
-  return { ...state, steps: [], error: null, start, reset: () => {} };
+  return { ...state, steps: [], error: null, start, reset: () => {} } as useAudit.UseAuditReturn;
 };
 
 const terminar = async (): Promise<void> => {
@@ -132,7 +131,7 @@ describe('useAnaliseDaLanding', () => {
     act(() => result.current.setInput('example.com'));
     act(() => result.current.submit(evento));
 
-    await waitFor(() => expect(result.current.desktopState).toBe('loading'));
+    await waitFor(() => expect(result.current.desktop.status).toBe('loading'));
     expect(sources.fetchPageSpeed).toHaveBeenCalledWith('example.com', 'desktop');
     expect(result.current.counts).toBeNull();
     expect(result.current.grouped).toEqual([]);
@@ -140,8 +139,8 @@ describe('useAnaliseDaLanding', () => {
 
     await terminar();
 
-    await waitFor(() => expect(result.current.desktop?.strategy).toBe('desktop'));
-    expect(result.current.desktopState).toBe('idle');
+    await waitFor(() => expect(result.current.desktop).toMatchObject({ report: { strategy: 'desktop' } }));
+    expect(result.current.desktop.status).toBe('done');
     expect(result.current.mobile?.strategy).toBe('mobile');
     expect(result.current.counts).toEqual({ critical: 1, warning: 1, info: 0, good: 1 });
     expect(result.current.grouped.map(([area]) => area)).toEqual(['seguranca', 'desempenho']);
@@ -154,8 +153,7 @@ describe('useAnaliseDaLanding', () => {
     act(() => result.current.runFor('https://example.com/'));
     await terminar();
 
-    await waitFor(() => expect(result.current.desktopState).toBe('failed'));
-    expect(result.current.desktop).toBeNull();
+    await waitFor(() => expect(result.current.desktop.status).toBe('failed'));
   });
 
   test('descarta a medição em computador quando a móvel não veio', async () => {
@@ -164,12 +162,11 @@ describe('useAnaliseDaLanding', () => {
     const { result } = renderHook(() => useAnaliseDaLanding());
 
     act(() => result.current.runFor('example.com'));
-    await waitFor(() => expect(result.current.desktopState).toBe('loading'));
+    await waitFor(() => expect(result.current.desktop.status).toBe('loading'));
     await terminar();
 
     await waitFor(() => expect(result.current.phase).toBe('done'));
-    expect(result.current.desktopState).toBe('idle');
-    expect(result.current.desktop).toBeNull();
+    expect(result.current.desktop.status).toBe('idle');
   });
 
   test('não mede o computador quando o domínio não é válido', async () => {
@@ -178,12 +175,12 @@ describe('useAnaliseDaLanding', () => {
     act(() => result.current.runFor('localhost'));
 
     expect(iniciadas).toEqual(['localhost']);
-    expect(result.current.desktopState).toBe('idle');
+    expect(result.current.desktop.status).toBe('idle');
     await terminar();
 
     await waitFor(() => expect(result.current.phase).toBe('done'));
     expect(sources.fetchPageSpeed).not.toHaveBeenCalled();
-    expect(result.current.desktopState).toBe('idle');
+    expect(result.current.desktop.status).toBe('idle');
   });
 
   test('guarda o domínio pedido durante uma análise e o roda ao fim dela', async () => {
@@ -292,7 +289,7 @@ describe('useAnaliseDaLanding', () => {
     expect(result.current.avisoRedeSocial).toMatch(/^Esse endereço é de um perfil/);
     expect(iniciadas).toEqual([]);
     expect(sources.fetchPageSpeed).not.toHaveBeenCalled();
-    expect(result.current.desktopState).toBe('idle');
+    expect(result.current.desktop.status).toBe('idle');
   });
 
   test('o aviso some quando o visitante analisa um site próprio', async () => {

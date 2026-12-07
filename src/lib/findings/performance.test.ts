@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { buildPerformanceFindings } from './performance';
-import type { AuditResult } from '../types';
+import type { Measurements, PageSpeedReport } from '../types';
+
+type Fixture = Measurements & { pagespeed: PageSpeedReport };
 
 describe('buildPerformanceFindings', () => {
 
-  const createBaseResult = (): any => ({
+  const createBaseResult = () => ({
     pagespeed: {
       strategy: 'mobile',
       field: {
@@ -25,17 +27,17 @@ describe('buildPerformanceFindings', () => {
         accessibility: null
       }
     }
-  });
+  }) as unknown as Fixture;
 
   describe('no pagespeed data', () => {
     it('does nothing if pagespeed is null', () => {
-      const result = { pagespeed: null } as unknown as AuditResult;
+      const result = { pagespeed: null } as unknown as Measurements;
       const findings = buildPerformanceFindings(result);
       expect(findings).toEqual([]);
     });
 
     it('does nothing if pagespeed is undefined', () => {
-      const result = {} as unknown as AuditResult;
+      const result = {} as unknown as Measurements;
       const findings = buildPerformanceFindings(result);
       expect(findings).toEqual([]);
     });
@@ -45,7 +47,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes lcp-campo critical when lcp > 4000', () => {
       const result = createBaseResult();
       result.pagespeed.field.lcp.p75 = 4500;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'lcp-campo',
         severity: 'critical',
@@ -56,7 +58,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes lcp-campo warning when 2500 < lcp <= 4000', () => {
       const result = createBaseResult();
       result.pagespeed.field.lcp.p75 = 3000;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'lcp-campo',
         severity: 'warning',
@@ -66,7 +68,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes lcp-campo good when lcp <= 2500', () => {
       const result = createBaseResult();
       result.pagespeed.field.lcp.p75 = 2000;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'lcp-campo',
         severity: 'good',
@@ -77,7 +79,7 @@ describe('buildPerformanceFindings', () => {
       const result = createBaseResult();
       result.pagespeed.field.lcp.p75 = 2000;
       result.pagespeed.field.origin = true;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'lcp-campo',
         evidence: expect.stringContaining('(dados de todo o domínio)')
@@ -88,7 +90,7 @@ describe('buildPerformanceFindings', () => {
       const result = createBaseResult();
       result.pagespeed.field.lcp.p75 = 2000;
       result.pagespeed.field.origin = false;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).not.toContainEqual(expect.objectContaining({
         id: 'lcp-campo',
         evidence: expect.stringContaining('(dados de todo o domínio)')
@@ -98,7 +100,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes sem-dados-campo when field is not available', () => {
       const result = createBaseResult();
       result.pagespeed.field.available = false;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'sem-dados-campo',
         severity: 'info',
@@ -110,7 +112,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes cls-campo critical when cls > 0.25', () => {
       const result = createBaseResult();
       result.pagespeed.field.cls.p75 = 0.3;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'cls-campo',
         severity: 'critical'
@@ -120,7 +122,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes cls-campo warning when 0.1 < cls <= 0.25', () => {
       const result = createBaseResult();
       result.pagespeed.field.cls.p75 = 0.2;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'cls-campo',
         severity: 'warning'
@@ -130,7 +132,7 @@ describe('buildPerformanceFindings', () => {
     it('does not push cls-campo when cls <= 0.1', () => {
       const result = createBaseResult();
       result.pagespeed.field.cls.p75 = 0.05;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).not.toContainEqual(expect.objectContaining({
         id: 'cls-campo'
       }));
@@ -141,7 +143,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes inp-campo critical when inp > 500', () => {
       const result = createBaseResult();
       result.pagespeed.field.inp.p75 = 600;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'inp-campo',
         severity: 'critical',
@@ -152,7 +154,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes inp-campo warning when 200 < inp <= 500', () => {
       const result = createBaseResult();
       result.pagespeed.field.inp.p75 = 300;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'inp-campo',
         severity: 'warning',
@@ -163,7 +165,7 @@ describe('buildPerformanceFindings', () => {
     it('does not push inp-campo when inp <= 200', () => {
       const result = createBaseResult();
       result.pagespeed.field.inp.p75 = 150;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).not.toContainEqual(expect.objectContaining({
         id: 'inp-campo'
       }));
@@ -176,7 +178,7 @@ describe('buildPerformanceFindings', () => {
       result.pagespeed.scores.performance = 40;
       result.pagespeed.lab.lcpMs = 3200;
       result.pagespeed.lab.serverResponseMs = 450;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'score-performance',
         severity: 'critical',
@@ -187,7 +189,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes warning when 50 <= score < 90', () => {
       const result = createBaseResult();
       result.pagespeed.scores.performance = 80;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'score-performance',
         severity: 'warning'
@@ -197,7 +199,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes good when score >= 90', () => {
       const result = createBaseResult();
       result.pagespeed.scores.performance = 95;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'score-performance',
         severity: 'good'
@@ -208,7 +210,7 @@ describe('buildPerformanceFindings', () => {
       const result = createBaseResult();
       result.pagespeed.strategy = 'mobile';
       result.pagespeed.scores.performance = 95;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'score-performance',
         title: expect.stringContaining('celular')
@@ -219,7 +221,7 @@ describe('buildPerformanceFindings', () => {
       const result = createBaseResult();
       result.pagespeed.strategy = 'desktop';
       result.pagespeed.scores.performance = 95;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'score-performance',
         title: expect.stringContaining('computador')
@@ -231,7 +233,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes warning when score < 70', () => {
       const result = createBaseResult();
       result.pagespeed.scores.seo = 60;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'score-seo',
         severity: 'warning'
@@ -241,7 +243,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes info when 70 <= score < 90', () => {
       const result = createBaseResult();
       result.pagespeed.scores.seo = 80;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'score-seo',
         severity: 'info'
@@ -251,7 +253,7 @@ describe('buildPerformanceFindings', () => {
     it('does not push score-seo when score >= 90', () => {
       const result = createBaseResult();
       result.pagespeed.scores.seo = 95;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).not.toContainEqual(expect.objectContaining({
         id: 'score-seo'
       }));
@@ -262,7 +264,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes warning when score < 70', () => {
       const result = createBaseResult();
       result.pagespeed.scores.accessibility = 60;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'score-acessibilidade',
         severity: 'warning'
@@ -272,7 +274,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes info when 70 <= score < 90', () => {
       const result = createBaseResult();
       result.pagespeed.scores.accessibility = 80;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'score-acessibilidade',
         severity: 'info'
@@ -282,7 +284,7 @@ describe('buildPerformanceFindings', () => {
     it('does not push score-acessibilidade when score >= 90', () => {
       const result = createBaseResult();
       result.pagespeed.scores.accessibility = 95;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).not.toContainEqual(expect.objectContaining({
         id: 'score-acessibilidade'
       }));
@@ -293,7 +295,7 @@ describe('buildPerformanceFindings', () => {
     it('pushes warning when totalBytes > 2000000', () => {
       const result = createBaseResult();
       result.pagespeed.lab.totalBytes = 2500000;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).toContainEqual(expect.objectContaining({
         id: 'peso-total',
         severity: 'warning',
@@ -304,7 +306,7 @@ describe('buildPerformanceFindings', () => {
     it('does not push peso-total when totalBytes <= 2000000', () => {
       const result = createBaseResult();
       result.pagespeed.lab.totalBytes = 1500000;
-      const findings = buildPerformanceFindings(result as unknown as AuditResult);
+      const findings = buildPerformanceFindings(result as unknown as Measurements);
       expect(findings).not.toContainEqual(expect.objectContaining({
         id: 'peso-total'
       }));

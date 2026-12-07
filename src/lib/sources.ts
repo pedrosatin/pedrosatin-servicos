@@ -1,6 +1,7 @@
 
 import { AUDIT_ENDPOINT } from './config';
 import { getApexDomain } from './dominio';
+import type { AuditResponse } from '../../shared/report-types';
 import type {
   ContentReport,
   DnsReport,
@@ -37,8 +38,8 @@ interface DohResponse {
 
 const resolveRecord = async (
   domain: string,
-  type: string,
-  deps: SourcesDeps = defaultSourcesDeps,
+  type: keyof typeof RECORD_TYPE,
+  deps: SourcesDeps,
 ): Promise<DohAnswer[]> => {
   const response = await deps.fetch(
     `${deps.dohEndpoint}?name=${encodeURIComponent(domain)}&type=${type}`,
@@ -73,10 +74,18 @@ const PROVIDER_TABLE: [RegExp, string][] = [
 
 const identifyProvider = (hostnames: string[]): string | null => {
   const joined = hostnames.join(' ').toLowerCase();
-
-  for (const [pattern, name] of PROVIDER_TABLE) if (pattern.test(joined)) return name;
-  return null;
+  return PROVIDER_TABLE.find(([pattern]) => pattern.test(joined))?.[1] ?? null;
 };
+
+const RECORD_TYPE = { A: 1, NS: 2, CNAME: 5, MX: 15, TXT: 16, AAAA: 28 } as const;
+
+const recordsOf = (answers: DohAnswer[], type: keyof typeof RECORD_TYPE): string[] =>
+  answers.filter((answer) => answer.type === RECORD_TYPE[type]).map((answer) => answer.data);
+
+const withoutRootDot = (name: string): string => name.replace(/\.$/, '');
+
+const startingWith = (values: string[], prefix: string): string | null =>
+  values.find((value) => value.toLowerCase().startsWith(prefix)) ?? null;
 
 export const fetchDns = async (
   domain: string,
@@ -91,55 +100,40 @@ export const fetchDns = async (
     resolveRecord(`www.${domain}`, 'CNAME', deps),
   ]);
 
-  const nsNames = ns.filter(r => r.type === 2).map(r => r.data.replace(/\.$/, ''));
-  const cnameTargets = cname.filter(r => r.type === 5).map(r => r.data.replace(/\.$/, ''));
+  const nsNames = recordsOf(ns, 'NS').map(withoutRootDot);
+  const cnameTargets = recordsOf(cname, 'CNAME').map(withoutRootDot);
 
   return {
     domain,
     resolves: a.length > 0 || aaaa.length > 0,
-    a: a.filter(r => r.type === 1).map(r => r.data),
-    aaaa: aaaa.filter(r => r.type === 28).map(r => r.data),
+    a: recordsOf(a, 'A'),
+    aaaa: recordsOf(aaaa, 'AAAA'),
     ns: nsNames,
-    mx: mx.filter(r => r.type === 15).map(r => r.data),
-    txt: txt.filter(r => r.type === 16).map(r => stripQuotes(r.data)),
+    mx: recordsOf(mx, 'MX'),
+    txt: recordsOf(txt, 'TXT').map(stripQuotes),
     cname: cnameTargets,
     hosting: identifyProvider([...cnameTargets, ...nsNames]),
     dnsProvider: identifyProvider(nsNames),
   };
 };
 
-const resolveApexDns = async (
-  domain: string,
-  dns: DnsReport,
-  deps: SourcesDeps = defaultSourcesDeps,
-) => {
-  if (dns.mx.length > 0) {
-    return { activeDns: dns, targetDomain: domain };
-  }
-
+const resolveApexDns = async (domain: string, dns: DnsReport, deps: SourcesDeps) => {
+  const own = { activeDns: dns, targetDomain: domain };
   const apex = getApexDomain(domain);
-  if (apex === domain) {
-    return { activeDns: dns, targetDomain: domain };
-  }
+  if (dns.mx.length > 0 || apex === domain) return own;
 
   try {
-    const [apexMxRecords, apexTxtRecords] = await Promise.all([
+    const [mxRecords, txtRecords] = await Promise.all([
       resolveRecord(apex, 'MX', deps),
       resolveRecord(apex, 'TXT', deps),
     ]);
-
-    const apexMx = apexMxRecords.filter((r) => r.type === 15).map((r) => r.data);
-    if (apexMx.length > 0) {
-      const apexTxt = apexTxtRecords.filter((r) => r.type === 16).map((r) => stripQuotes(r.data));
-      return {
-        activeDns: { ...dns, mx: apexMx, txt: apexTxt },
-        targetDomain: apex,
-      };
-    }
+    const mx = recordsOf(mxRecords, 'MX');
+    if (mx.length === 0) return own;
+    const txt = recordsOf(txtRecords, 'TXT').map(stripQuotes);
+    return { activeDns: { ...dns, mx, txt }, targetDomain: apex };
   } catch {
+    return own;
   }
-
-  return { activeDns: dns, targetDomain: domain };
 };
 
 export const fetchEmailAuth = async (
@@ -148,36 +142,16 @@ export const fetchEmailAuth = async (
   deps: SourcesDeps = defaultSourcesDeps,
 ): Promise<EmailAuthReport> => {
   const { activeDns, targetDomain } = await resolveApexDns(domain, dns, deps);
-
   const dmarcRecords = await resolveRecord(`_dmarc.${targetDomain}`, 'TXT', deps);
-
-  let dmarc: string | null = null;
-  for (const r of dmarcRecords) {
-    if (r.type === 16) {
-      const value = stripQuotes(r.data);
-      if (value.toLowerCase().startsWith('v=dmarc1')) {
-        dmarc = value;
-        break;
-      }
-    }
-  }
-
-  let spf: string | null = null;
-  for (const value of activeDns.txt) {
-    if (value.toLowerCase().startsWith('v=spf1')) {
-      spf = value;
-      break;
-    }
-  }
-
-  const policyMatch = dmarc ? /\bp\s*=\s*(none|quarantine|reject)/i.exec(dmarc) : null;
+  const dmarc = startingWith(recordsOf(dmarcRecords, 'TXT').map(stripQuotes), 'v=dmarc1');
+  const policy = dmarc && /\bp\s*=\s*(none|quarantine|reject)/i.exec(dmarc)?.[1]?.toLowerCase();
 
   return {
     hasMx: activeDns.mx.length > 0,
     mxProvider: identifyProvider(activeDns.mx),
-    spf,
+    spf: startingWith(activeDns.txt, 'v=spf1'),
     dmarc,
-    dmarcPolicy: (policyMatch?.[1]?.toLowerCase() as 'none' | 'quarantine' | 'reject') ?? null,
+    dmarcPolicy: (policy || null) as EmailAuthReport['dmarcPolicy'],
   };
 };
 
@@ -219,29 +193,27 @@ export const fetchRegistration = async (
 ): Promise<DomainRegistration> => {
   const domain = getApexDomain(inputDomain);
   const isBr = domain.endsWith('.br');
-  const source: 'registro.br' | 'rdap.org' = isBr ? 'registro.br' : 'rdap.org';
-  const endpoint = isBr
-    ? `https://rdap.registro.br/domain/${encodeURIComponent(domain)}`
-    : `https://rdap.org/domain/${encodeURIComponent(domain)}`;
+  const source = isBr ? 'registro.br' : 'rdap.org';
+  const base = isBr ? 'https://rdap.registro.br' : 'https://rdap.org';
+  const notFound: DomainRegistration = {
+    found: false,
+    domain,
+    registrar: null,
+    registeredAt: null,
+    expiresAt: null,
+    changedAt: null,
+    daysToExpire: null,
+    status: [],
+    nameservers: [],
+    dnssec: false,
+    source,
+  };
 
   try {
-    const response = await deps.fetch(endpoint, { headers: { accept: 'application/rdap+json' } });
-
-    if (response.status === 404 || !response.ok) {
-      return {
-        found: false,
-        domain,
-        registrar: null,
-        registeredAt: null,
-        expiresAt: null,
-        changedAt: null,
-        daysToExpire: null,
-        status: [],
-        nameservers: [],
-        dnssec: false,
-        source,
-      };
-    }
+    const response = await deps.fetch(`${base}/domain/${encodeURIComponent(domain)}`, {
+      headers: { accept: 'application/rdap+json' },
+    });
+    if (!response.ok) return notFound;
 
     const data = (await response.json()) as RdapDomain;
     const expiresAt = eventDate(data.events, 'expiration');
@@ -263,19 +235,7 @@ export const fetchRegistration = async (
       source,
     };
   } catch {
-    return {
-      found: false,
-      domain,
-      registrar: null,
-      registeredAt: null,
-      expiresAt: null,
-      changedAt: null,
-      daysToExpire: null,
-      status: [],
-      nameservers: [],
-      dnssec: false,
-      source,
-    };
+    return notFound;
   }
 };
 
@@ -296,8 +256,8 @@ export const fetchContent = async (
     }
     throw new Error(`O servidor de análise falhou (status ${res.status}).`);
   }
-  const report = (await res.json()) as ContentReport;
-  if (report.error && !report.ok) throw new Error(report.error);
+  const report = (await res.json()) as AuditResponse;
+  if (report.error !== undefined) throw new Error(report.error);
   return report;
 };
 
@@ -365,121 +325,62 @@ const pickScreenshot = (
 
 const PAGESPEED_TENTATIVAS = 3;
 const PAGESPEED_TIMEOUT_MS = 60_000;
+const STATUS_DEFINITIVOS = new Set([400, 403, 404]);
 
-const isErroDefinitivo = (status: number): boolean =>
-  status === 400 || status === 403 || status === 404;
+type Tentativa =
+  | { kind: 'ok'; data: PsiResponse }
+  | { kind: 'desistir'; erro: Error }
+  | { kind: 'repetir'; erro: Error; esperaBaseMs: number };
 
-const esperar = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
-const esperaDaTentativa = (tentativa: number, foiLimiteDeUso: boolean): number => {
-  const base = foiLimiteDeUso ? 5_000 : 1_000;
-  return base * 2 ** (tentativa - 1) + (crypto.getRandomValues(new Uint32Array(1))[0]! / 4294967296) * 500;
+const falhaPorStatus = (status: number): Tentativa => {
+  if (status === 429) {
+    const erro = new Error('Serviço do Google momentaneamente sobrecarregado. Tente novamente em instantes.');
+    return { kind: 'repetir', erro, esperaBaseMs: 5_000 };
+  }
+  const erro = new Error('A medição de velocidade do Google não pôde ser concluída no momento.');
+  return STATUS_DEFINITIVOS.has(status) ? { kind: 'desistir', erro } : { kind: 'repetir', erro, esperaBaseMs: 1_000 };
 };
 
-const buscarPageSpeed = async (
-  params: URLSearchParams,
-  deps: SourcesDeps = defaultSourcesDeps,
-): Promise<Response> => {
+const tentarPageSpeed = async (url: string, deps: SourcesDeps): Promise<Tentativa> => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PAGESPEED_TIMEOUT_MS);
   try {
-    return await deps.fetch(
-      `${deps.auditEndpoint.replace(/\/$/, '')}/pagespeed?${new URLSearchParams({ domain: params.get('url') ?? '', strategy: params.get('strategy') ?? 'mobile' })}`,
-      { signal: controller.signal },
-    );
-  } finally {
-    clearTimeout(timeout);
-  }
-};
-
-type PageSpeedAttemptResult =
-  | { success: true; data: PsiResponse; response: Response }
-  | { success: false; erro: Error; isDefinitivo: boolean; isLimiteDeUso: boolean };
-
-const formatarErroPageSpeed = (status: number): Error => {
-  const isLimiteDeUso = status === 429;
-  return new Error(
-    isLimiteDeUso
-      ? 'Serviço do Google momentaneamente sobrecarregado. Tente novamente em instantes.'
-      : 'A medição de velocidade do Google não pôde ser concluída no momento.',
-  );
-};
-
-const formatarErroDeRede = (erro: unknown): Error => {
-  return erro instanceof Error && erro.name === 'AbortError'
-    ? new Error('O Google demorou demais para responder a medição de velocidade.')
-    : new Error('Não foi possível falar com o PageSpeed Insights do Google.');
-};
-
-const tentarBuscarPageSpeed = async (
-  params: URLSearchParams,
-  deps: SourcesDeps = defaultSourcesDeps,
-): Promise<PageSpeedAttemptResult> => {
-  try {
-    const response = await buscarPageSpeed(params, deps);
+    const response = await deps.fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timeout));
     const data = (await response.json()) as PsiResponse;
-
-    if (!data.error && response.ok && data.lighthouseResult) {
-      return { success: true, data, response };
-    }
-
+    if (!data.error && response.ok && data.lighthouseResult) return { kind: 'ok', data };
     if (response.status === 429 && data.code === 'rate_limited') {
-      return {
-        success: false,
-        erro: new Error(MENSAGEM_LIMITE_DO_WORKER),
-        isDefinitivo: true,
-        isLimiteDeUso: true,
-      };
+      return { kind: 'desistir', erro: new Error(MENSAGEM_LIMITE_DO_WORKER) };
     }
-
-    const status = data.error?.code ?? response.status;
-    return {
-      success: false,
-      erro: formatarErroPageSpeed(status),
-      isDefinitivo: isErroDefinitivo(status),
-      isLimiteDeUso: status === 429,
-    };
-  } catch (erro) {
-    return {
-      success: false,
-      erro: formatarErroDeRede(erro),
-      isDefinitivo: false,
-      isLimiteDeUso: false,
-    };
+    return falhaPorStatus(data.error?.code ?? response.status);
+  } catch (error) {
+    const erro = new Error(
+      error instanceof Error && error.name === 'AbortError'
+        ? 'O Google demorou demais para responder a medição de velocidade.'
+        : 'Não foi possível falar com o PageSpeed Insights do Google.',
+    );
+    return { kind: 'repetir', erro, esperaBaseMs: 1_000 };
   }
 };
 
-const buscarPageSpeedComRetentativas = async (
-  params: URLSearchParams,
-  deps: SourcesDeps = defaultSourcesDeps,
-): Promise<{ data: PsiResponse; response: Response }> => {
-  let ultimoErro: Error | null = null;
+const esperar = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-  for (let tentativa = 1; tentativa <= PAGESPEED_TENTATIVAS; tentativa += 1) {
-    const resultado = await tentarBuscarPageSpeed(params, deps);
+const jitterMs = (): number => {
+  const [random = 0] = crypto.getRandomValues(new Uint32Array(1));
+  return (random / 4294967296) * 500;
+};
 
-    if (resultado.success) {
-      return { data: resultado.data, response: resultado.response };
-    }
-
-    ultimoErro = resultado.erro;
-
-    if (resultado.isDefinitivo) {
-      throw ultimoErro;
-    }
-
-    if (tentativa < PAGESPEED_TENTATIVAS) {
-      await esperar(esperaDaTentativa(tentativa, resultado.isLimiteDeUso));
-    }
+const buscarPageSpeedComRetentativas = async (url: string, deps: SourcesDeps): Promise<PsiResponse> => {
+  for (let numero = 1; ; numero += 1) {
+    const tentativa = await tentarPageSpeed(url, deps);
+    if (tentativa.kind === 'ok') return tentativa.data;
+    if (tentativa.kind === 'desistir' || numero === PAGESPEED_TENTATIVAS) throw tentativa.erro;
+    await esperar(tentativa.esperaBaseMs * 2 ** (numero - 1) + jitterMs());
   }
-
-  throw ultimoErro ?? new Error('O Google não conseguiu analisar este endereço no momento.');
 };
 
 const mapearPageSpeedReport = (
   data: PsiResponse,
-  strategy: 'mobile' | 'desktop',
+  strategy: PageSpeedReport['strategy'],
 ): PageSpeedReport => {
   const audits = data.lighthouseResult?.audits ?? {};
   const categories = data.lighthouseResult?.categories ?? {};
@@ -531,14 +432,10 @@ const mapearPageSpeedReport = (
 
 export const fetchPageSpeed = async (
   domain: string,
-  strategy: 'mobile' | 'desktop' = 'mobile',
+  strategy: PageSpeedReport['strategy'] = 'mobile',
   deps: SourcesDeps = defaultSourcesDeps,
 ): Promise<PageSpeedReport> => {
-  const params = new URLSearchParams({ url: `https://${domain}`, strategy });
-  for (const category of ['performance', 'seo', 'accessibility', 'best-practices']) {
-    params.append('category', category);
-  }
-
-  const { data } = await buscarPageSpeedComRetentativas(params, deps);
-  return mapearPageSpeedReport(data, strategy);
+  const params = new URLSearchParams({ domain: `https://${domain}`, strategy });
+  const url = `${deps.auditEndpoint.replace(/\/$/, '')}/pagespeed?${params}`;
+  return mapearPageSpeedReport(await buscarPageSpeedComRetentativas(url, deps), strategy);
 };

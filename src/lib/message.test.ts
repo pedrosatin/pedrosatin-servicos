@@ -46,7 +46,7 @@ describe('message', () => {
 
       const mockResult = {
         domain: 'meusite.com',
-        score: { value: 85, label: 'Bom' },
+        verdict: { kind: 'scored', value: 85, label: 'Bom' },
         findings: mockFindings,
       } as unknown as AuditResult;
 
@@ -66,7 +66,7 @@ describe('message', () => {
     it('should build URL for result without score and findings', () => {
       const mockResult = {
         domain: 'semscore.com',
-        score: null,
+        verdict: { kind: 'incomplete', missing: ['HTML'] },
         findings: [],
       } as unknown as AuditResult;
 
@@ -147,7 +147,7 @@ describe('message', () => {
 
       const mockResult = {
         domain: 'maria.com',
-        score: { value: 90, label: 'Ótimo' },
+        verdict: { kind: 'scored', value: 90, label: 'Ótimo' },
         findings: [
           { title: 'Problema crítico', severity: 'critical' },
         ] as Finding[],
@@ -181,7 +181,7 @@ describe('message', () => {
 
       const mockResult = {
         domain: 'outro.com',
-        score: { value: 50, label: 'Ruim' },
+        verdict: { kind: 'scored', value: 50, label: 'Ruim' },
         findings: [] as Finding[],
       } as unknown as AuditResult;
 
@@ -207,7 +207,7 @@ describe('message', () => {
       };
       const resultado = {
         domain: 'ana.com.br',
-        score: { value: 42, label: 'Ruim' },
+        verdict: { kind: 'scored', value: 42, label: 'Ruim' },
         findings: [
           { title: 'Sem sitemap', severity: 'warning' },
           { title: 'Página em branco sem JavaScript', severity: 'critical' },

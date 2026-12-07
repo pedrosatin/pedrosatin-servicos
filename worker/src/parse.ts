@@ -1,4 +1,3 @@
-
 import type { HtmlReport, ImageStats, ScriptStats, RobotsReport } from '../../shared/report-types.ts';
 
 export type { HtmlReport, RobotsReport } from '../../shared/report-types.ts';
@@ -18,7 +17,7 @@ const ENTITIES_REGEX = /&(?:nbsp|amp|lt|gt|quot|#0?39|#[xX]27);/g;
 
 const decodeEntities = (value: string): string => {
   if (!value.includes('&')) return value;
-  return value.replace(ENTITIES_REGEX, (match) => ENTITY_MAP[match]);
+  return value.replace(ENTITIES_REGEX, (match) => ENTITY_MAP[match] ?? match);
 };
 
 const clean = (value: string | null | undefined): string | null => {
@@ -158,17 +157,20 @@ const NOSCRIPT_CLOSE = /<\/noscript>/gi;
 const TITLE_CLOSE = /<\/title>/gi;
 const H1_CLOSE = /<\/h1>/gi;
 
-const TAG_OPEN = /<(?:meta|img|script|link|html)\b/gi;
-const collectTags = (html: string): string[] => {
-  const tags: string[] = [];
+const TAG_OPEN = /<(meta|img|script|link|html)\b/gi;
+
+type TagName = 'meta' | 'img' | 'script' | 'link' | 'html';
+
+const groupTags = (html: string): Record<TagName, string[]> => {
+  const groups: Record<TagName, string[]> = { meta: [], img: [], script: [], link: [], html: [] };
   let from = 0;
   for (let match = searchFrom(html, TAG_OPEN, from); match; match = searchFrom(html, TAG_OPEN, from)) {
     const gt = findFrom(html, '>', match.index);
     if (gt === -1) break;
-    tags.push(html.slice(match.index, gt + 1));
+    groups[match[1]?.toLowerCase() as TagName].push(html.slice(match.index, gt + 1));
     from = gt + 1;
   }
-  return tags;
+  return groups;
 };
 
 const parseMetaTags = (tags: string[]): Map<string, string> => {
@@ -196,10 +198,8 @@ const parseMetaTags = (tags: string[]): Map<string, string> => {
 };
 
 const RAW_TEXT_OR_COMMENT_OPEN = /<(script|style)\b|<!--/gi;
-const RAW_TEXT_CLOSE: Record<string, RegExp> = {
-  script: /<\/script\s*>/gi,
-  style: /<\/style\s*>/gi,
-};
+const SCRIPT_END = /<\/script\s*>/gi;
+const STYLE_END = /<\/style\s*>/gi;
 
 const stripComments = (html: string): string => {
   const parts: string[] = [];
@@ -224,7 +224,7 @@ const stripComments = (html: string): string => {
         noGt = true;
         continue;
       }
-      const closing = searchFrom(html, RAW_TEXT_CLOSE[rawName]!, gt + 1);
+      const closing = searchFrom(html, rawName === 'script' ? SCRIPT_END : STYLE_END, gt + 1);
       if (!closing) {
         noClose[rawName] = true;
         continue;
@@ -382,7 +382,7 @@ const collectJsonLdTypes = (html: string): string[] => {
     try {
       walkJsonLd(JSON.parse(body), types);
     } catch {
-      for (const match of body.matchAll(FALLBACK_TYPE_RE)) types.add(match[1]);
+      for (const [, type = ''] of body.matchAll(FALLBACK_TYPE_RE)) types.add(type);
     }
   }
   return [...types];
@@ -393,51 +393,17 @@ const ASYNC_DEFER_RE = /\b(?:async|defer)\b/i;
 const TYPE_MODULE_RE = /\btype\s*=\s*(?:"module"|'module'|module)(?!\w)/i;
 const WORD_RE = /\S{2,}/g;
 
-interface TagGroups {
-  metaTags: string[];
-  imageTags: string[];
-  scriptTags: string[];
-  linkTags: string[];
-  htmlTag: string;
-}
+const ALT_RE = /\balt\s*=/i;
+const WIDTH_RE = /\bwidth\s*=/i;
+const HEIGHT_RE = /\bheight\s*=/i;
+const LAZY_RE = /\bloading\s*=\s*(?:"lazy"|'lazy'|lazy)(?!\w)/i;
 
-const groupTags = (markup: string): TagGroups => {
-  const groups: TagGroups = { metaTags: [], imageTags: [], scriptTags: [], linkTags: [], htmlTag: '' };
-  for (const tag of collectTags(markup)) {
-    const char = tag.charCodeAt(1) | 32;
-    if (char === 109) groups.metaTags.push(tag);
-    else if (char === 105) groups.imageTags.push(tag);
-    else if (char === 115) groups.scriptTags.push(tag);
-    else if (char === 108) groups.linkTags.push(tag);
-    else if (char === 104 && !groups.htmlTag) groups.htmlTag = tag;
-  }
-  return groups;
-};
-
-const ATTRS_FAST_RE = /\b(?:alt\s*=|width\s*=|height\s*=|loading\s*=\s*(?:"lazy"|'lazy'|lazy)(?!\w))/gi;
-
-const countImages = (imageTags: string[]): ImageStats => {
-  const images: ImageStats = { total: imageTags.length, withoutAlt: 0, withoutDimensions: 0, lazy: 0 };
-
-  for (const tag of imageTags) {
-    let hasAlt = false, hasWidth = false, hasHeight = false, hasLazy = false;
-
-    ATTRS_FAST_RE.lastIndex = 0;
-    let m;
-    while ((m = ATTRS_FAST_RE.exec(tag)) !== null) {
-      const c = m[0].charCodeAt(0) | 32;
-      if (c === 97) hasAlt = true;
-      else if (c === 119) hasWidth = true;
-      else if (c === 104) hasHeight = true;
-      else if (c === 108) hasLazy = true;
-    }
-
-    if (!hasAlt) images.withoutAlt++;
-    if (!hasWidth || !hasHeight) images.withoutDimensions++;
-    if (hasLazy) images.lazy++;
-  }
-  return images;
-};
+const countImages = (tags: string[]): ImageStats => ({
+  total: tags.length,
+  withoutAlt: tags.filter((tag) => !ALT_RE.test(tag)).length,
+  withoutDimensions: tags.filter((tag) => !WIDTH_RE.test(tag) || !HEIGHT_RE.test(tag)).length,
+  lazy: tags.filter((tag) => LAZY_RE.test(tag)).length,
+});
 
 const countScripts = (scriptTags: string[]): ScriptStats => {
   const scripts: ScriptStats = { total: scriptTags.length, external: 0, blocking: 0 };
@@ -492,18 +458,18 @@ const countWords = (markup: string): number => {
 
 export const parseHtml = (html: string, bytes: number): HtmlReport => {
   const markup = stripComments(html);
-  const { metaTags, imageTags, scriptTags, linkTags, htmlTag } = groupTags(markup);
+  const tags = groupTags(markup);
 
   const title = clean(rawElements(markup, TITLE_OPEN, TITLE_CLOSE).next().value?.content ?? null);
-  const metaDict = parseMetaTags(metaTags);
+  const metaDict = parseMetaTags(tags.meta);
   const getMeta = (keyAttr: 'name' | 'property', key: string) => metaDict.get(`${keyAttr}:${key.toLowerCase()}`) ?? null;
   const metaDescription = getMeta('name', 'description');
   const generator = getMeta('name', 'generator');
-  const { canonical, favicon, stylesheets, hreflang } = readLinks(linkTags);
+  const { canonical, favicon, stylesheets, hreflang } = readLinks(tags.link);
 
   return {
     bytes,
-    lang: clean(attr(htmlTag, 'lang')),
+    lang: clean(attr(tags.html[0] ?? '', 'lang')),
     charset: clean(findCharset(markup)),
     title,
     titleLength: title?.length ?? 0,
@@ -514,7 +480,7 @@ export const parseHtml = (html: string, bytes: number): HtmlReport => {
     viewport: getMeta('name', 'viewport'),
     h1: readH1(markup),
     h2Count: (markup.match(/<h2\b/gi) ?? []).length,
-    images: countImages(imageTags),
+    images: countImages(tags.img),
     openGraph: {
       title: getMeta('property', 'og:title'),
       description: getMeta('property', 'og:description'),
@@ -523,7 +489,7 @@ export const parseHtml = (html: string, bytes: number): HtmlReport => {
     twitterCard: getMeta('name', 'twitter:card'),
     jsonLdTypes: collectJsonLdTypes(markup),
     favicon,
-    scripts: countScripts(scriptTags),
+    scripts: countScripts(tags.script),
     stylesheets,
     inlineStyleBytes: sumInlineStyleBytes(markup),
     generator,
@@ -538,51 +504,21 @@ export const parseRobots = (body: string): RobotsReport => {
   let blocksAll = false;
   const sitemaps: string[] = [];
 
-  let start = 0;
-  const len = body.length;
-  while (start < len) {
-    let end = body.indexOf('\n', start);
-    if (end === -1) end = len;
-
-    let lineStart = start;
-    let lineEnd = end;
-
-    if (lineEnd > lineStart && body.charCodeAt(lineEnd - 1) === 13) {
-      lineEnd--;
+  for (const rawLine of body.split('\n')) {
+    const line = rawLine.trim();
+    const value = line.slice(line.indexOf(':') + 1).trim();
+    if (/^sitemap\s*:/i.test(line)) {
+      if (value) sitemaps.push(value);
+    } else if (/^user-agent\s*:/i.test(line)) {
+      inWildcardBlock = value === '*';
+    } else if (inWildcardBlock && /^disallow\s*:\s*\/$/i.test(line)) {
+      blocksAll = true;
     }
-
-    while (lineStart < lineEnd && body.charCodeAt(lineStart) <= 32) {
-      lineStart++;
-    }
-
-    while (lineEnd > lineStart && body.charCodeAt(lineEnd - 1) <= 32) {
-      lineEnd--;
-    }
-
-    if (lineStart < lineEnd) {
-      const line = body.slice(lineStart, lineEnd);
-      const firstChar = line.charCodeAt(0) | 32;
-
-      if (firstChar === 115 && /^sitemap\s*:/i.test(line)) {
-        const colonIdx = line.indexOf(':');
-        const sitemap = line.slice(colonIdx + 1).trim();
-        if (sitemap) sitemaps.push(sitemap);
-      } else if (firstChar === 117 && /^user-agent\s*:/i.test(line)) {
-        const colonIdx = line.indexOf(':');
-        inWildcardBlock = line.slice(colonIdx + 1).trim() === '*';
-      } else if (inWildcardBlock && firstChar === 100 && /^disallow\s*:\s*\/\s*$/i.test(line)) {
-        blocksAll = true;
-      }
-    }
-    start = end + 1;
   }
 
   return { found: true, blocksAll, sitemaps };
 };
 
-export const countSitemapUrls = (xml: string): number => {
-  const urls = (xml.match(/<loc>/gi) ?? []).length;
-  return urls;
-};
+export const countSitemapUrls = (xml: string): number => (xml.match(/<loc>/gi) ?? []).length;
 
 export const isSitemapIndex = (xml: string): boolean => /<sitemapindex/i.test(xml);

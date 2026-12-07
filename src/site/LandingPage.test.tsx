@@ -50,11 +50,10 @@ const criarResultado = (domain: string, comPageSpeed: boolean): AuditResult => (
   content: null,
   pagespeedError: comPageSpeed ? null : 'PageSpeed indisponível',
   contentError: null,
-  score: null,
   pagespeed: comPageSpeed ? criarPageSpeed('mobile') : null,
-  coverage: comPageSpeed
-    ? { complete: true, missing: [] }
-    : { complete: false, missing: ['medição do Google (PageSpeed)'] },
+  verdict: comPageSpeed
+    ? { kind: 'scored', value: 100, label: 'Bem resolvido' }
+    : { kind: 'incomplete', missing: ['medição do Google (PageSpeed)'] },
   findings: [],
 });
 
@@ -82,7 +81,7 @@ const criarMockAudit = (comPageSpeed: boolean): (() => useAudit.UseAuditReturn) 
       return result;
     };
 
-    return { ...state, start, reset: () => {} };
+    return { ...state, start, reset: () => {} } as useAudit.UseAuditReturn;
   };
 };
 

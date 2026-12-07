@@ -41,7 +41,6 @@ export const LandingPage: React.FC = () => {
     logRef,
     mobile,
     desktop,
-    desktopState,
     counts,
     grouped,
   } = useAnaliseDaLanding();
@@ -86,7 +85,6 @@ export const LandingPage: React.FC = () => {
               <CompareSection
                 mobile={mobile}
                 desktop={desktop}
-                desktopState={desktopState}
                 result={result}
               />
             </LazySection>

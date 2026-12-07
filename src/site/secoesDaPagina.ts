@@ -27,11 +27,11 @@ export function secoesVisiveis({
   temComparacao,
   temAchados,
 }: CondicoesDeExibicao): readonly IdSecaoDaPagina[] {
-  return SECOES_DA_PAGINA.filter((secao) => {
-    if (secao.id === 'comparacao') return temComparacao;
-    if (secao.id === 'achados') return temAchados;
-    return true;
-  }).map((secao) => secao.id);
+  const ocultas: Partial<Record<IdSecaoDaPagina, boolean>> = {
+    comparacao: !temComparacao,
+    achados: !temAchados,
+  };
+  return IDS_DA_PAGINA.filter((id) => !ocultas[id]);
 }
 
 export function rotuloDaSecao(

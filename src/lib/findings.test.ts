@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildFindings, scoreFromFindings } from './findings';
+import { buildFindings, verdictFor } from './findings';
 import type { AuditResult, Finding } from './types';
 
 const resultadoMultiArea = (): AuditResult =>
@@ -76,31 +76,24 @@ describe('buildFindings', () => {
   });
 });
 
-describe('scoreFromFindings', () => {
+describe('verdictFor', () => {
   it('aplica as penalidades sobre os achados reais do orquestrador', () => {
     const findings = buildFindings(resultadoMultiArea());
-    expect(scoreFromFindings(findings, { complete: true, missing: [] })).toEqual({
-      value: 57,
+    expect(verdictFor(findings, [])).toEqual({ kind: 'scored', value: 57,
       label: 'Precisa de atenção',
     });
   });
 
-  it('devolve null quando a cobertura está incompleta', () => {
-    expect(scoreFromFindings([], { complete: false, missing: ['HTML'] })).toBeNull();
+  it('não dá nota quando a cobertura está incompleta', () => {
+    expect(verdictFor([], ['HTML'])).toEqual({ kind: 'incomplete', missing: ['HTML'] });
     expect(
-      scoreFromFindings(buildFindings(resultadoMultiArea()), {
-        complete: false,
-        missing: ['medição do Google (PageSpeed)'],
-      }),
-    ).toBeNull();
+      verdictFor(buildFindings(resultadoMultiArea()), ['medição do Google (PageSpeed)']),
+    ).toEqual({ kind: 'incomplete', missing: ['medição do Google (PageSpeed)'] });
   });
 
-  it('devolve nota 100 com lista vazia e cobertura completa ou omitida', () => {
-    expect(scoreFromFindings(buildFindings(resultadoVazio()))).toEqual({
-      value: 100,
-      label: 'Bem resolvido',
-    });
-    expect(scoreFromFindings([], { complete: true, missing: [] })).toEqual({
+  it('devolve nota 100 com lista vazia e cobertura completa', () => {
+    expect(verdictFor(buildFindings(resultadoVazio()), [])).toEqual({
+      kind: 'scored',
       value: 100,
       label: 'Bem resolvido',
     });
@@ -116,40 +109,38 @@ describe('scoreFromFindings', () => {
       severity,
     });
 
-    expect(scoreFromFindings([createFinding('good')])).toEqual({
-      value: 100,
+    expect(verdictFor([createFinding('good')], [])).toEqual({ kind: 'scored', value: 100,
       label: 'Bem resolvido',
     });
-    expect(scoreFromFindings([createFinding('critical')])).toEqual({
-      value: 85,
+    expect(verdictFor([createFinding('critical')], [])).toEqual({ kind: 'scored', value: 85,
       label: 'Bem resolvido',
     });
     expect(
-      scoreFromFindings([
+      verdictFor([
         createFinding('critical'),
         createFinding('warning'),
         createFinding('info'),
-      ]),
-    ).toEqual({ value: 78, label: 'Ajustes pontuais' });
+      ], []),
+    ).toEqual({ kind: 'scored', value: 78, label: 'Ajustes pontuais' });
     expect(
-      scoreFromFindings([
+      verdictFor([
         createFinding('critical'),
         createFinding('critical'),
         createFinding('critical'),
         createFinding('critical'),
-      ]),
-    ).toEqual({ value: 40, label: 'Precisa de atenção' });
+      ], []),
+    ).toEqual({ kind: 'scored', value: 40, label: 'Precisa de atenção' });
     expect(
-      scoreFromFindings([
+      verdictFor([
         createFinding('critical'),
         createFinding('critical'),
         createFinding('critical'),
         createFinding('critical'),
         createFinding('critical'),
-      ]),
-    ).toEqual({ value: 25, label: 'Situação crítica' });
+      ], []),
+    ).toEqual({ kind: 'scored', value: 25, label: 'Situação crítica' });
     expect(
-      scoreFromFindings([
+      verdictFor([
         createFinding('critical'),
         createFinding('critical'),
         createFinding('critical'),
@@ -158,7 +149,7 @@ describe('scoreFromFindings', () => {
         createFinding('critical'),
         createFinding('critical'),
         createFinding('critical'),
-      ]),
-    ).toEqual({ value: 0, label: 'Situação crítica' });
+      ], []),
+    ).toEqual({ kind: 'scored', value: 0, label: 'Situação crítica' });
   });
 });
