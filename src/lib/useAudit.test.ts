@@ -56,10 +56,10 @@ describe('useAudit', () => {
 
     vi.mocked(auditModule.runAudit).mockImplementationOnce((_input: string, options?: AuditOptions) => {
       onStepCallback = options?.onStep;
-      return new Promise((resolve) => setTimeout(() => resolve({ score: { value: 100, label: 'Bom' } } as unknown as AuditResult), 50));
+      return new Promise((resolve) => setTimeout(() => resolve({ verdict: { kind: 'scored', value: 100, label: 'Bom' } } as unknown as AuditResult), 50));
     });
 
-    vi.mocked(auditModule.createSteps).mockReturnValueOnce([{ id: 'step1', status: 'pending' } as AuditStep]);
+    vi.mocked(auditModule.createSteps).mockReturnValueOnce([{ id: 'step1', status: 'pending' } as unknown as AuditStep]);
 
     const { result } = renderHook(() => useAudit());
 
@@ -75,13 +75,13 @@ describe('useAudit', () => {
     expect(result.current.steps).toEqual([{ id: 'step1', status: 'pending' }]);
 
     act(() => {
-      onStepCallback?.({ id: 'step1', status: 'running' } as AuditStep);
+      onStepCallback?.({ id: 'step1', status: 'running' } as unknown as AuditStep);
     });
 
     expect(result.current.steps).toEqual([{ id: 'step1', status: 'running' }]);
 
     act(() => {
-      onStepCallback?.({ id: 'step2', status: 'pending' } as AuditStep);
+      onStepCallback?.({ id: 'step2', status: 'pending' } as unknown as AuditStep);
     });
 
     expect(result.current.steps).toEqual([
@@ -95,7 +95,7 @@ describe('useAudit', () => {
     });
 
     act(() => {
-      onStepCallback?.({ id: 'step3', status: 'pending' } as AuditStep);
+      onStepCallback?.({ id: 'step3', status: 'pending' } as unknown as AuditStep);
     });
 
     expect(result.current.steps).toEqual([
@@ -112,7 +112,7 @@ describe('useAudit', () => {
   });
 
   it('reset clears state', async () => {
-    vi.mocked(auditModule.runAudit).mockResolvedValueOnce({ score: { value: 100, label: 'Bom' } } as unknown as AuditResult);
+    vi.mocked(auditModule.runAudit).mockResolvedValueOnce({ verdict: { kind: 'scored', value: 100, label: 'Bom' } } as unknown as AuditResult);
 
     const { result } = renderHook(() => useAudit());
 

@@ -9,7 +9,6 @@ const resultado = (parcial: Partial<AuditResult>): AuditResult => ({
   domain: 'exemplo.com.br',
   startedAt: '2026-11-14T12:00:00.000Z',
   finishedAt: '2026-11-14T12:00:30.000Z',
-  coverage: { complete: true, missing: [] },
   dns: null,
   email: null,
   registration: null,
@@ -18,7 +17,7 @@ const resultado = (parcial: Partial<AuditResult>): AuditResult => ({
   pagespeedError: null,
   contentError: null,
   findings: [],
-  score: null,
+  verdict: { kind: 'incomplete', missing: [] },
   ...parcial,
 });
 
@@ -69,7 +68,7 @@ describe('HeroAnalysisSection: anúncios para leitor de tela', () => {
   });
 
   test('anuncia a nota ao concluir', () => {
-    renderizar('done', resultado({ score: { value: 74, label: 'Ajustes pontuais' } }));
+    renderizar('done', resultado({ verdict: { kind: 'scored', value: 74, label: 'Ajustes pontuais' } }));
 
     expect(screen.getByRole('status')).toHaveTextContent(
       'Análise de exemplo.com.br concluída. Nota 74 de 100: ajustes pontuais.',
@@ -80,7 +79,7 @@ describe('HeroAnalysisSection: anúncios para leitor de tela', () => {
     renderizar(
       'done',
       resultado({
-        coverage: { complete: false, missing: ['medição do Google (PageSpeed)'] },
+        verdict: { kind: 'incomplete', missing: ['medição do Google (PageSpeed)'] },
       }),
     );
 
@@ -160,7 +159,7 @@ describe('HeroAnalysisSection: tempo da etapa em execução', () => {
       status: pagespeed === 'pending' ? 'running' : 'done',
       detail: null,
       durationMs: pagespeed === 'pending' ? null : 8,
-    },
+    } as AuditStep,
     {
       id: 'pagespeed',
       label: 'PageSpeed',
@@ -168,7 +167,7 @@ describe('HeroAnalysisSection: tempo da etapa em execução', () => {
       status: pagespeed,
       detail: null,
       durationMs,
-    },
+    } as AuditStep,
   ];
 
   const tempoDoPageSpeed = () => screen.getAllByRole('listitem')[1]?.querySelector('.lp-log-time')?.textContent;
@@ -318,7 +317,7 @@ describe('HeroAnalysisSection: resumo ao concluir', () => {
   test('mostra a nota ao concluir com score e oferece o link para o veredito', () => {
     const { container } = renderizar(
       'done',
-      resultado({ score: { value: 92, label: 'Bem resolvido' } }),
+      resultado({ verdict: { kind: 'scored', value: 92, label: 'Bem resolvido' } }),
     );
 
     const resumo = container.querySelector('.lp-terminal-summary');
@@ -339,8 +338,7 @@ describe('HeroAnalysisSection: resumo ao concluir', () => {
     const { container } = renderizar(
       'done',
       resultado({
-        score: null,
-        coverage: { complete: false, missing: ['medição do Google (PageSpeed)'] },
+        verdict: { kind: 'incomplete', missing: ['medição do Google (PageSpeed)'] },
       }),
     );
 
@@ -355,7 +353,7 @@ describe('HeroAnalysisSection: resumo ao concluir', () => {
     const propsBase: Props = {
       phase: 'done',
       steps: [],
-      result: resultado({ score: { value: 88, label: 'Bem resolvido' } }),
+      result: resultado({ verdict: { kind: 'scored', value: 88, label: 'Bem resolvido' } }),
       error: null,
       domain: 'exemplo.com.br',
       input: 'exemplo.com.br',
@@ -380,7 +378,7 @@ describe('HeroAnalysisSection: resumo ao concluir', () => {
   test('clicar em "ver resultado" rola suave até o veredito e põe o foco nele', () => {
     const { container } = renderizar(
       'done',
-      resultado({ score: { value: 92, label: 'Bem resolvido' } }),
+      resultado({ verdict: { kind: 'scored', value: 92, label: 'Bem resolvido' } }),
     );
     const veredito = container.querySelector('#resultado') as HTMLElement;
     expect(veredito).not.toBeNull();
@@ -403,7 +401,7 @@ describe('HeroAnalysisSection: resumo ao concluir', () => {
     vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
     const { container } = renderizar(
       'done',
-      resultado({ score: { value: 92, label: 'Bem resolvido' } }),
+      resultado({ verdict: { kind: 'scored', value: 92, label: 'Bem resolvido' } }),
     );
     const veredito = container.querySelector('#resultado') as HTMLElement;
     const rolar = vi.fn();
@@ -415,7 +413,7 @@ describe('HeroAnalysisSection: resumo ao concluir', () => {
   });
 
   test('clicar em "ver resultado" quando o veredito não está no DOM não lança erro', () => {
-    renderizar('done', resultado({ score: { value: 92, label: 'Bem resolvido' } }), null, {
+    renderizar('done', resultado({ verdict: { kind: 'scored', value: 92, label: 'Bem resolvido' } }), null, {
       counts: null,
     });
 
@@ -438,7 +436,7 @@ describe('HeroAnalysisSection: entrada do resultado', () => {
   test('ao concluir, resumo, captura e veredito recebem a classe de entrada', () => {
     const { container } = renderizar(
       'done',
-      resultado({ score: { value: 92, label: 'Bem resolvido' } }),
+      resultado({ verdict: { kind: 'scored', value: 92, label: 'Bem resolvido' } }),
       null,
       comCaptura,
     );
@@ -452,7 +450,7 @@ describe('HeroAnalysisSection: entrada do resultado', () => {
   test('o aviso de análise incompleta entra junto com o veredito', () => {
     const { container } = renderizar(
       'done',
-      resultado({ coverage: { complete: false, missing: ['medição do Google (PageSpeed)'] } }),
+      resultado({ verdict: { kind: 'incomplete', missing: ['medição do Google (PageSpeed)'] } }),
     );
 
     expect(container.querySelector('.lp-incomplete')).toHaveClass('lp-entrada-veredito');
@@ -480,7 +478,7 @@ describe('HeroAnalysisSection: entrada do resultado', () => {
   test('uma nova análise monta resumo, captura e veredito de novo, para a onda recomeçar', () => {
     const concluida = propsDoHero(
       'done',
-      resultado({ score: { value: 92, label: 'Bem resolvido' } }),
+      resultado({ verdict: { kind: 'scored', value: 92, label: 'Bem resolvido' } }),
       null,
       comCaptura,
     );

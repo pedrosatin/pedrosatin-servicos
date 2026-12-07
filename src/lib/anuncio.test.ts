@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { anuncioDaAuditoria, motivoSemNota, resumoDoVeredito } from './anuncio';
+import { anuncioDaAuditoria, resumoDoVeredito } from './anuncio';
 import type { AuditResult } from './types';
 
 const resultado = (parcial: Partial<AuditResult>): AuditResult => ({
   domain: 'exemplo.com.br',
   startedAt: '2026-11-14T12:00:00.000Z',
   finishedAt: '2026-11-14T12:00:30.000Z',
-  coverage: { complete: true, missing: [] },
   dns: null,
   email: null,
   registration: null,
@@ -15,43 +14,24 @@ const resultado = (parcial: Partial<AuditResult>): AuditResult => ({
   pagespeedError: null,
   contentError: null,
   findings: [],
-  score: null,
+  verdict: { kind: 'scored', value: 100, label: 'Bem resolvido' },
   ...parcial,
 });
 
-const comNota = resultado({ score: { value: 92, label: 'Bem resolvido' } });
+const comNota = resultado({ verdict: { kind: 'scored', value: 92, label: 'Bem resolvido' } });
 const semNota = resultado({
-  coverage: {
-    complete: false,
-    missing: ['resolução de DNS', 'medição do Google (PageSpeed)'],
-  },
+  verdict: { kind: 'incomplete', missing: ['resolução de DNS', 'medição do Google (PageSpeed)'] },
 });
 
 describe('resumoDoVeredito', () => {
   it('mostra a nota quando o resultado tem score', () => {
-    expect(resumoDoVeredito(comNota)).toBe('Nota 92 de 100: bem resolvido');
+    expect(resumoDoVeredito(comNota.verdict)).toBe('Nota 92 de 100: bem resolvido');
   });
 
   it('diz "sem nota" e não mostra número quando a cobertura é incompleta', () => {
-    const texto = resumoDoVeredito(semNota);
+    const texto = resumoDoVeredito(semNota.verdict);
     expect(texto).toBe('Sem nota: cobertura incompleta');
     expect(texto).not.toMatch(/\d/);
-  });
-});
-
-describe('motivoSemNota', () => {
-  it('lista o que faltou quando não há nota', () => {
-    expect(motivoSemNota(semNota)).toBe(
-      'Não foi possível concluir resolução de DNS e medição do Google (PageSpeed).',
-    );
-  });
-
-  it('não tem motivo quando há nota', () => {
-    expect(motivoSemNota(comNota)).toBeNull();
-  });
-
-  it('não tem motivo quando a lista do que faltou está vazia', () => {
-    expect(motivoSemNota(resultado({}))).toBeNull();
   });
 });
 

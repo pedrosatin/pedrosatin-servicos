@@ -1,5 +1,5 @@
 
-import type { AuditResponse as ContentReport } from '../../shared/report-types';
+import type { AuditReport as ContentReport } from '../../shared/report-types';
 
 export interface DnsReport {
   domain: string;
@@ -73,7 +73,7 @@ export interface PageSpeedReport {
 }
 
 export type { HtmlReport } from '../../shared/report-types';
-export type { AuditResponse as ContentReport } from '../../shared/report-types';
+export type { AuditReport as ContentReport } from '../../shared/report-types';
 
 export type Severity = 'critical' | 'warning' | 'good' | 'info';
 
@@ -88,27 +88,24 @@ export interface Finding {
   action: string;
 }
 
-export type StepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+export type StepId = 'dns' | 'registro' | 'email' | 'conteudo' | 'pagespeed';
 
-export interface AuditStep {
-  id: string;
-  label: string;
-  command: string;
-  status: StepStatus;
-  detail: string | null;
-  durationMs: number | null;
-}
+export type StepState =
+  | { status: 'pending' | 'running' | 'skipped'; detail: null; durationMs: null }
+  | { status: 'done' | 'failed'; detail: string; durationMs: number };
 
-export interface AuditCoverage {
-  complete: boolean;
-  missing: string[];
-}
+export type StepStatus = StepState['status'];
 
-export interface AuditResult {
+export type AuditStep = { id: StepId; label: string; command: string } & StepState;
+
+export type Verdict =
+  | { kind: 'scored'; value: number; label: string }
+  | { kind: 'incomplete'; missing: string[] };
+
+export interface Measurements {
   domain: string;
   startedAt: string;
-  finishedAt: string | null;
-  coverage: AuditCoverage;
+  finishedAt: string;
   dns: DnsReport | null;
   email: EmailAuthReport | null;
   registration: DomainRegistration | null;
@@ -116,6 +113,9 @@ export interface AuditResult {
   pagespeed: PageSpeedReport | null;
   pagespeedError: string | null;
   contentError: string | null;
+}
+
+export interface AuditResult extends Measurements {
   findings: Finding[];
-  score: { value: number; label: string } | null;
+  verdict: Verdict;
 }

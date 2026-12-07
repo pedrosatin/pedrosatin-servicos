@@ -1,23 +1,28 @@
 import React from 'react';
 import type { AuditResult, PageSpeedReport } from '../../lib/types';
+import type { DesktopMeasurement } from '../useAnaliseDaLanding';
 import { RotuloDaSecao } from './RotuloDaSecao';
 
 const tone = (value: number | null): string =>
   value === null ? 'none' : value >= 90 ? 'good' : value >= 50 ? 'mid' : 'bad';
 
+const SCORE_ROWS = [
+  ['Desempenho', 'performance'],
+  ['SEO', 'seo'],
+  ['Acessibilidade', 'accessibility'],
+  ['Boas práticas', 'bestPractices'],
+] as const;
+
+const seconds = (ms: number | null, fallback: string): string =>
+  ms === null ? fallback : `${(ms / 1000).toFixed(1)} s`;
+
 interface CompareSectionProps {
   mobile: PageSpeedReport;
-  desktop: PageSpeedReport | null;
-  desktopState: 'idle' | 'loading' | 'failed';
+  desktop: DesktopMeasurement;
   result: AuditResult | null;
 }
 
-export const CompareSection: React.FC<CompareSectionProps> = ({
-  mobile,
-  desktop,
-  desktopState,
-  result,
-}) => (
+export const CompareSection: React.FC<CompareSectionProps> = ({ mobile, desktop, result }) => (
   <section className="lp-compare">
     <div className="lp-wrap">
       <RotuloDaSecao id="comparacao" />
@@ -33,33 +38,22 @@ export const CompareSection: React.FC<CompareSectionProps> = ({
           <span className="lp-compare-label mobile">Celular</span>
           <span className="lp-compare-label desktop">Computador</span>
         </div>
-        {(
-          [
-            ['Desempenho', mobile.scores.performance, desktop?.scores.performance ?? null],
-            ['SEO', mobile.scores.seo, desktop?.scores.seo ?? null],
-            [
-              'Acessibilidade',
-              mobile.scores.accessibility,
-              desktop?.scores.accessibility ?? null,
-            ],
-            [
-              'Boas práticas',
-              mobile.scores.bestPractices,
-              desktop?.scores.bestPractices ?? null,
-            ],
-          ] as const
-        ).map(([label, m, d]) => (
-          <div key={label} className="lp-compare-row">
-            <span className="lp-compare-metric">{label}</span>
-            <span className={`lp-compare-value ${tone(m)}`}>{m ?? '—'}</span>
-            <span className={`lp-compare-value ${tone(d)}`}>
-              {desktopState === 'loading' ? '…' : desktopState === 'failed' ? '—' : (d ?? '—')}
-            </span>
-          </div>
-        ))}
+        {SCORE_ROWS.map(([label, key]) => {
+          const m = mobile.scores[key];
+          const d = desktop.status === 'done' ? desktop.report.scores[key] : null;
+          return (
+            <div key={label} className="lp-compare-row">
+              <span className="lp-compare-metric">{label}</span>
+              <span className={`lp-compare-value ${tone(m)}`}>{m ?? '—'}</span>
+              <span className={`lp-compare-value ${tone(d)}`}>
+                {desktop.status === 'loading' ? '…' : (d ?? '—')}
+              </span>
+            </div>
+          );
+        })}
       </div>
 
-      <p className="lp-compare-note" hidden={desktopState !== 'failed'}>
+      <p className="lp-compare-note" hidden={desktop.status !== 'failed'}>
         A medição em computador não pôde ser feita agora. Os números do celular continuam
         válidos.
       </p>
@@ -68,7 +62,7 @@ export const CompareSection: React.FC<CompareSectionProps> = ({
         <div className="lp-metric">
           <span className="lp-metric-label">Tempo até o conteúdo aparecer</span>
           <strong>
-            {mobile.lab.lcpMs !== null ? `${(mobile.lab.lcpMs / 1000).toFixed(1)} s` : '—'}
+            {seconds(mobile.lab.lcpMs, '—')}
           </strong>
           <span className="lp-metric-hint">no aparelho simulado; o bom é abaixo de 2,5 s</span>
         </div>
@@ -83,11 +77,7 @@ export const CompareSection: React.FC<CompareSectionProps> = ({
         </div>
         <div className="lp-metric">
           <span className="lp-metric-label">Visitantes reais</span>
-          <strong>
-            {mobile.field.lcp.p75 !== null
-              ? `${(mobile.field.lcp.p75 / 1000).toFixed(1)} s`
-              : 'sem amostra'}
-          </strong>
+          <strong>{seconds(mobile.field.lcp.p75, 'sem amostra')}</strong>
           <span className="lp-metric-hint">
             {mobile.field.available
               ? 'percentil 75 de quem acessa pelo Chrome'

@@ -13,7 +13,9 @@ import type { PageSpeedReport } from '../lib/types';
 import { useAudit } from '../lib/useAudit';
 import { preloadSecoesDaAnalise } from './deferredSections';
 
-export type DesktopState = 'idle' | 'loading' | 'failed';
+export type DesktopMeasurement =
+  | { status: 'idle' | 'loading' | 'failed' }
+  | { status: 'done'; report: PageSpeedReport };
 
 const medirComputador = (domain: string): Promise<PageSpeedReport> | null => {
   if (!isValidDomain(domain)) return null;
@@ -35,8 +37,7 @@ const focarCampo = (campo: HTMLInputElement | null): void => {
 
 export const useAnaliseDaLanding = () => {
   const [input, setInput] = useState('');
-  const [desktop, setDesktop] = useState<PageSpeedReport | null>(null);
-  const [desktopState, setDesktopState] = useState<DesktopState>('idle');
+  const [desktop, setDesktop] = useState<DesktopMeasurement>({ status: 'idle' });
   const [avisoRedeSocial, setAvisoRedeSocial] = useState<string | null>(null);
 
   const { phase, steps, result, error, domain, start, reset } = useAudit();
@@ -59,8 +60,7 @@ export const useAnaliseDaLanding = () => {
   const run = async (target: string): Promise<void> => {
     if (!target.trim() || phase === 'running') return;
 
-    setDesktop(null);
-    setDesktopState('idle');
+    setDesktop({ status: 'idle' });
 
     const aviso = avisoDeRedeSocial(target);
     setAvisoRedeSocial(aviso);
@@ -72,22 +72,21 @@ export const useAnaliseDaLanding = () => {
     preloadSecoesDaAnalise();
 
     const medicaoComputador = medirComputador(normalizeDomain(target));
-    if (medicaoComputador) setDesktopState('loading');
+    if (medicaoComputador) setDesktop({ status: 'loading' });
 
     const audit = await start(target);
 
     if (!medicaoComputador) return;
 
     if (!audit?.pagespeed) {
-      setDesktopState('idle');
+      setDesktop({ status: 'idle' });
       return;
     }
 
     try {
-      setDesktop(await medicaoComputador);
-      setDesktopState('idle');
+      setDesktop({ status: 'done', report: await medicaoComputador });
     } catch {
-      setDesktopState('failed');
+      setDesktop({ status: 'failed' });
     }
   };
 
@@ -127,30 +126,22 @@ export const useAnaliseDaLanding = () => {
     const bruto = new URLSearchParams(window.location.search).get('site');
     const decisao = decidirSiteParam(bruto);
 
-    if (decisao.tipo === 'ausente') return;
-
-    if (decisao.tipo === 'rede-social') {
-      setInput(decisao.entrada);
-      setAvisoRedeSocial(decisao.aviso);
-      return;
+    switch (decisao.tipo) {
+      case 'ausente':
+        return;
+      case 'rede-social':
+        setInput(decisao.entrada);
+        setAvisoRedeSocial(decisao.aviso);
+        return;
+      case 'invalido':
+        setInput(decisao.entrada);
+        return;
+      case 'analisar': {
+        setInput(decisao.dominio);
+        const id = window.setTimeout(() => void runRef.current(decisao.dominio), 0);
+        return () => window.clearTimeout(id);
+      }
     }
-
-    if (decisao.tipo === 'invalido') {
-      setInput(decisao.entrada);
-      return;
-    }
-
-    setInput(decisao.dominio);
-
-    let cancelado = false;
-    const id = window.setTimeout(() => {
-      if (!cancelado) void runRef.current(decisao.dominio);
-    }, 0);
-
-    return () => {
-      cancelado = true;
-      window.clearTimeout(id);
-    };
   }, []);
 
   return {
@@ -169,7 +160,6 @@ export const useAnaliseDaLanding = () => {
     logRef,
     mobile: result?.pagespeed ?? null,
     desktop,
-    desktopState,
     counts,
     grouped,
   };

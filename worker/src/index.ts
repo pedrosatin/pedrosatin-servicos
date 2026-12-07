@@ -1,6 +1,5 @@
-
 import { countSitemapUrls, isSitemapIndex, parseHtml, parseRobots } from './parse.ts';
-import type { AuditResponse, RedirectHop, RobotsReport, SitemapReport } from '../../shared/report-types.ts';
+import type { AuditReport, AuditResponse, RedirectHop, RobotsReport, SitemapReport } from '../../shared/report-types.ts';
 
 interface Env {
   ALLOWED_HOSTS?: string;
@@ -9,7 +8,11 @@ interface Env {
   ANALYTICS?: AnalyticsEngineDataset;
 }
 
-const DEFAULT_ORIGINS = [
+type NonEmpty = [string, ...string[]];
+
+const isNonEmpty = (list: string[]): list is NonEmpty => list.length > 0;
+
+const DEFAULT_ORIGINS: NonEmpty = [
   'https://servicos.pedrosatin.com',
   'https://pedrosatin.com',
 ];
@@ -24,19 +27,20 @@ const MAX_HTML_BYTES = 3_000_000;
 
 const MAX_SUBREQUESTS_PER_AUDIT = 40;
 
-class AuditError extends Error {}
+type AuditErrorKind = 'blocked' | 'out-of-scope' | 'limit' | 'failed';
 
-class BlockedTargetError extends AuditError {}
+class AuditError extends Error {
+  readonly kind: AuditErrorKind;
 
-class OutOfScopeError extends AuditError {}
+  constructor(kind: AuditErrorKind, message: string) {
+    super(message);
+    this.kind = kind;
+  }
+}
 
-class SubrequestLimitError extends AuditError {}
-
-export const allowedOrigins = (env: Env): string[] => {
-  if (!env.ALLOWED_ORIGINS || env.ALLOWED_ORIGINS.trim() === '') return DEFAULT_ORIGINS;
-  const origins = env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
-  if (origins.length === 0 || origins.includes('*')) return DEFAULT_ORIGINS;
-  return origins;
+export const allowedOrigins = (env: Env): NonEmpty => {
+  const origins = (env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
+  return isNonEmpty(origins) && !origins.includes('*') ? origins : DEFAULT_ORIGINS;
 };
 
 export const allowedHosts = (env: Env): string[] => {
@@ -84,64 +88,81 @@ export const canonicalHost = (hostname: string): string => {
   return host.replace(/\.$/, '');
 };
 
-const parseIpv4 = (host: string): number[] | null => {
-  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (!match) return null;
-  const octets = match.slice(1).map(Number);
-  return octets.every((octet) => octet <= 255) ? octets : null;
+type Ipv4 = [number, number, number, number];
+type Ipv6 = [number, number, number, number, number, number, number, number];
+
+const isIpv4 = (octets: number[]): octets is Ipv4 => octets.length === 4 && octets.every((octet) => octet <= 255);
+const isIpv6 = (groups: number[]): groups is Ipv6 => groups.length === 8 && !groups.some(Number.isNaN);
+
+const parseIpv4 = (host: string): Ipv4 | null => {
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return null;
+  const octets = host.split('.').map(Number);
+  return isIpv4(octets) ? octets : null;
 };
 
-const parseIpv6 = (host: string): number[] | null => {
+const hexGroups = (part: string): number[] =>
+  part === '' ? [] : part.split(':').map((g) => (/^[0-9a-f]{1,4}$/.test(g) ? parseInt(g, 16) : NaN));
+
+const parseIpv6 = (host: string): Ipv6 | null => {
   if (!host.includes(':')) return null;
   let text = host;
   const tail: number[] = [];
   const dotted = /(\d{1,3}(?:\.\d{1,3}){3})$/.exec(text);
   if (dotted) {
-    const v4 = parseIpv4(dotted[1]!);
+    const v4 = parseIpv4(dotted[0]);
     if (!v4) return null;
-    tail.push((v4[0]! << 8) | v4[1]!, (v4[2]! << 8) | v4[3]!);
+    const [a, b, c, d] = v4;
+    tail.push((a << 8) | b, (c << 8) | d);
     text = text.slice(0, dotted.index);
     if (!text.endsWith('::')) text = text.slice(0, -1);
   }
-  const halves = text.split('::');
-  if (halves.length > 2) return null;
-  const groups = (part: string): number[] =>
-    part === '' ? [] : part.split(':').map((g) => (/^[0-9a-f]{1,4}$/.test(g) ? parseInt(g, 16) : NaN));
-  const head = groups(halves[0]!);
+  const [before = '', after, extra] = text.split('::');
+  if (extra !== undefined) return null;
+  const head = hexGroups(before);
   let all = [...head, ...tail];
-  if (halves.length === 2) {
-    const rest = groups(halves[1]!);
+  if (after !== undefined) {
+    const rest = hexGroups(after);
     const missing = 8 - head.length - rest.length - tail.length;
     if (missing < 1) return null;
     all = [...head, ...new Array<number>(missing).fill(0), ...rest, ...tail];
   }
-  return all.length === 8 && !all.some(Number.isNaN) ? all : null;
+  return isIpv6(all) ? all : null;
 };
 
-const isInternalIpv4 = ([a, b, c]: number[]): boolean =>
-  a === 0 ||
-  a === 10 ||
-  a === 127 ||
-  (a === 100 && b! >= 64 && b! <= 127) ||
-  (a === 169 && b === 254) ||
-  (a === 172 && b! >= 16 && b! <= 31) ||
-  (a === 192 && b === 0 && (c === 0 || c === 2)) ||
-  (a === 192 && b === 168) ||
-  (a === 198 && (b === 18 || b === 19)) ||
-  (a === 198 && b === 51 && c === 100) ||
-  (a === 203 && b === 0 && c === 113) ||
-  a! >= 224;
+const INTERNAL_IPV4_RANGES: [Ipv4, number][] = [
+  [[0, 0, 0, 0], 8],
+  [[10, 0, 0, 0], 8],
+  [[100, 64, 0, 0], 10],
+  [[127, 0, 0, 0], 8],
+  [[169, 254, 0, 0], 16],
+  [[172, 16, 0, 0], 12],
+  [[192, 0, 0, 0], 24],
+  [[192, 0, 2, 0], 24],
+  [[192, 168, 0, 0], 16],
+  [[198, 18, 0, 0], 15],
+  [[198, 51, 100, 0], 24],
+  [[203, 0, 113, 0], 24],
+  [[224, 0, 0, 0], 3],
+];
 
-const isInternalIpv6 = (g: number[]): boolean => {
-  const embedded = (hi: number, lo: number): boolean =>
-    isInternalIpv4([hi >> 8, hi & 0xff, lo >> 8, lo & 0xff]);
+const toUint32 = ([a, b, c, d]: Ipv4): number => ((a << 24) | (b << 16) | (c << 8) | d) >>> 0;
+
+const isInternalIpv4 = (ip: Ipv4): boolean =>
+  INTERNAL_IPV4_RANGES.some(([base, bits]) => toUint32(ip) >>> (32 - bits) === toUint32(base) >>> (32 - bits));
+
+const embeddedIpv4 = (hi: number, lo: number): Ipv4 => [hi >> 8, hi & 0xff, lo >> 8, lo & 0xff];
+
+const isIpv4Mapped = (g: Ipv6): boolean => g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff;
+
+const isInternalIpv6 = (g: Ipv6): boolean => {
   const zeros = (from: number, to: number): boolean => g.slice(from, to).every((x) => x === 0);
-  if (zeros(0, 5) && g[5] === 0xffff) return embedded(g[6]!, g[7]!);
-  if (zeros(0, 4) && g[4] === 0xffff && g[5] === 0) return embedded(g[6]!, g[7]!);
-  if (g[0] === 0x64 && g[1] === 0xff9b && zeros(2, 6)) return embedded(g[6]!, g[7]!);
-  if (g[0] === 0x2002) return embedded(g[1]!, g[2]!);
-  if (g[0] === 0x2001 && (g[1] === 0 || g[1] === 0xdb8)) return true;
-  return (g[0]! & 0xe000) !== 0x2000;
+  const [g0, g1, g2, , g4, g5, g6, g7] = g;
+  const translated = zeros(0, 4) && g4 === 0xffff && g5 === 0;
+  const nat64 = g0 === 0x64 && g1 === 0xff9b && zeros(2, 6);
+  if (isIpv4Mapped(g) || translated || nat64) return isInternalIpv4(embeddedIpv4(g6, g7));
+  if (g0 === 0x2002) return isInternalIpv4(embeddedIpv4(g1, g2));
+  if (g0 === 0x2001 && (g1 === 0 || g1 === 0xdb8)) return true;
+  return (g0 & 0xe000) !== 0x2000;
 };
 
 export const ipVerdict = (host: string): boolean | null => {
@@ -200,7 +221,8 @@ const spendSubrequests = (dns: DnsCache, count: number): void => {
   const budget = subrequestBudgets.get(dns);
   if (!budget) return;
   if (budget.used + count > budget.max) {
-    throw new SubrequestLimitError(
+    throw new AuditError(
+      'limit',
       `A auditoria passou do limite de ${budget.max} requisições. O site tem redirecionamentos ou sitemaps demais para analisar.`,
     );
   }
@@ -225,8 +247,8 @@ const validateTarget = async (url: URL, dns: DnsCache): Promise<void> => {
   const shapeOk = ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password &&
     !url.port && url.hostname.includes('.');
   const status = shapeOk ? await lookupHost(url.hostname, dns) : 'blocked';
-  if (status === 'blocked') throw new BlockedTargetError('Destino público HTTP inválido.');
-  if (status === 'unresolved') throw new AuditError('Não foi possível confirmar o DNS do destino.');
+  if (status === 'blocked') throw new AuditError('blocked', 'Destino público HTTP inválido.');
+  if (status === 'unresolved') throw new AuditError('failed', 'Não foi possível confirmar o DNS do destino.');
 };
 
 const parseTarget = (raw: string): URL | null => {
@@ -284,7 +306,7 @@ const followRedirects = async (
   const began = Date.now();
   const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
   const checkScope = (url: URL) => {
-    if (allowUrl && !allowUrl(url)) throw new OutOfScopeError('Destino fora do host do site auditado.');
+    if (allowUrl && !allowUrl(url)) throw new AuditError('out-of-scope', 'Destino fora do host do site auditado.');
   };
   checkScope(start);
 
@@ -305,7 +327,7 @@ const followRedirects = async (
     return { response, hops, finalUrl: current, elapsedMs: Date.now() - began };
   }
 
-  throw new AuditError('Cadeia de redirecionamentos longa demais (possível laço).');
+  throw new AuditError('failed', 'Cadeia de redirecionamentos longa demais (possível laço).');
 };
 
 export const checkHttpsUpgrade = async (
@@ -366,124 +388,90 @@ export const isSitemapHostAllowed = (hostname: string, siteHostname: string): bo
 
 const AUX_MAX_HOPS = 3;
 
-export const auditRobotsAndSitemap = async (
-  origin: string,
-  dns: DnsCache = new Map(),
-): Promise<{ robots: RobotsReport | null; sitemap: SitemapReport }> => {
-  let robots: RobotsReport | null = null;
-  let limitReached = false;
+type SitemapAttempt =
+  | { kind: 'found'; sitemap: SitemapReport }
+  | { kind: 'absent' }
+  | { kind: 'unverified'; reason: AuditErrorKind };
 
+const UNVERIFIED_SITEMAP: [AuditErrorKind, string][] = [
+  ['limit', `O limite de ${MAX_SUBREQUESTS_PER_AUDIT} requisições por auditoria acabou durante a verificação de robots.txt e sitemap. A ausência do sitemap não foi confirmada.`],
+  ['out-of-scope', 'O robots.txt cita sitemap em outro domínio, que a auditoria não consulta. A ausência não foi confirmada.'],
+  ['failed', 'Não foi possível consultar o sitemap. A ausência não foi confirmada.'],
+];
+
+const errorKind = (error: unknown): AuditErrorKind => (error instanceof AuditError ? error.kind : 'failed');
+
+const fetchRobots = async (
+  origin: string,
+  dns: DnsCache,
+): Promise<{ robots: RobotsReport | null; limitReached: boolean }> => {
   try {
     const { response } = await followRedirects(new URL(`${origin}/robots.txt`), dns, { maxHops: AUX_MAX_HOPS });
     const body = (await readBodyLimited(response, 128_000)).text;
     const looksLikeRobots = response.ok && !/<html/i.test(body.slice(0, 200));
-    robots = looksLikeRobots ? parseRobots(body) : { found: false, blocksAll: false, sitemaps: [] };
+    const robots = looksLikeRobots ? parseRobots(body) : { found: false, blocksAll: false, sitemaps: [] };
+    return { robots, limitReached: false };
   } catch (error) {
-    if (error instanceof SubrequestLimitError) limitReached = true;
-    robots = null;
+    return { robots: null, limitReached: errorKind(error) === 'limit' };
   }
+};
 
+const trySitemap = async (candidate: string, dns: DnsCache, policy: RedirectPolicy): Promise<SitemapAttempt> => {
+  try {
+    const { response } = await followRedirects(new URL(candidate), dns, policy);
+    if (!response.ok) {
+      await response.body?.cancel();
+      return { kind: 'absent' };
+    }
+    const xml = (await readBodyLimited(response, 1_000_000)).text;
+    if (!/<(urlset|sitemapindex)/i.test(xml)) return { kind: 'absent' };
+    return {
+      kind: 'found',
+      sitemap: { found: true, url: candidate, urlCount: countSitemapUrls(xml), isIndex: isSitemapIndex(xml) },
+    };
+  } catch (error) {
+    const reason = errorKind(error);
+    return reason === 'blocked' ? { kind: 'absent' } : { kind: 'unverified', reason };
+  }
+};
+
+export const auditRobotsAndSitemap = async (
+  origin: string,
+  dns: DnsCache = new Map(),
+): Promise<{ robots: RobotsReport | null; sitemap: SitemapReport }> => {
+  const { robots, limitReached } = await fetchRobots(origin, dns);
   const siteHost = new URL(origin).hostname;
-  const sitemapPolicy: RedirectPolicy = {
+  const policy: RedirectPolicy = {
     maxHops: AUX_MAX_HOPS,
     allowUrl: (url) => isSitemapHostAllowed(url.hostname, siteHost),
   };
-  const candidates = [...(robots?.sitemaps ?? []), `${origin}/sitemap.xml`];
-  type Attempt = SitemapReport | 'falha' | 'limite' | 'fora' | null;
-  const promises = candidates.slice(0, 3).map(async (candidate): Promise<Attempt> => {
-    try {
-      const { response } = await followRedirects(new URL(candidate), dns, sitemapPolicy);
-      if (!response.ok) { await response.body?.cancel(); return null; }
-      const xml = (await readBodyLimited(response, 1_000_000)).text;
-      if (!/<(urlset|sitemapindex)/i.test(xml)) return null;
-      return {
-        found: true,
-        url: candidate,
-        urlCount: countSitemapUrls(xml),
-        isIndex: isSitemapIndex(xml),
-      };
-    } catch (error) {
-      if (error instanceof SubrequestLimitError) return 'limite';
-      if (error instanceof OutOfScopeError) return 'fora';
-      return error instanceof BlockedTargetError ? null : 'falha';
-    }
-  });
+  const candidates = [...(robots?.sitemaps ?? []), `${origin}/sitemap.xml`].slice(0, 3);
+  const attempts = candidates.map((candidate) => trySitemap(candidate, dns, policy));
 
-  let failed = false;
-  let outOfScope = false;
-  for (const promise of promises) {
-    const entry = await promise;
-    if (entry === 'limite') limitReached = true;
-    else if (entry === 'fora') outOfScope = true;
-    else if (entry === 'falha') failed = true;
-    else if (entry !== null) return { robots, sitemap: entry };
+  const reasons = new Set<AuditErrorKind>(limitReached ? ['limit'] : []);
+  for (const pending of attempts) {
+    const attempt = await pending;
+    if (attempt.kind === 'found') return { robots, sitemap: attempt.sitemap };
+    if (attempt.kind === 'unverified') reasons.add(attempt.reason);
   }
 
-  const unverified = (error: string): { robots: RobotsReport | null; sitemap: SitemapReport } =>
-    ({ robots, sitemap: { ...SITEMAP_NOT_FOUND, error } });
-  if (limitReached) {
-    return unverified(
-      `O limite de ${MAX_SUBREQUESTS_PER_AUDIT} requisições por auditoria acabou durante a verificação de robots.txt e sitemap. A ausência do sitemap não foi confirmada.`,
-    );
-  }
-  if (outOfScope) {
-    return unverified('O robots.txt cita sitemap em outro domínio, que a auditoria não consulta. A ausência não foi confirmada.');
-  }
-  return failed
-    ? unverified('Não foi possível consultar o sitemap. A ausência não foi confirmada.')
-    : { robots, sitemap: SITEMAP_NOT_FOUND };
+  const error = UNVERIFIED_SITEMAP.find(([reason]) => reasons.has(reason))?.[1];
+  return { robots, sitemap: error ? { ...SITEMAP_NOT_FOUND, error } : SITEMAP_NOT_FOUND };
 };
 
-const createErrorAuditResponse = (
-  input: string,
-  error: string,
-  checkedAt: string,
-): AuditResponse => ({
-  ok: false,
-  error,
-  input,
-  requestedUrl: input,
-  finalUrl: input,
-  status: 0,
-  redirects: [],
-  servedOverHttps: false,
-  httpRedirectsToHttps: null,
-  edgeResponseMs: 0,
-  server: null,
-  poweredBy: null,
-  cacheControl: null,
-  contentEncoding: null,
-  compressed: false,
-  securityHeaders: {
-    hsts: null,
-    contentTypeOptions: null,
-    frameOptions: null,
-    csp: null,
-    referrerPolicy: null,
-    permissionsPolicy: null,
-  },
-  html: null,
-  robots: null,
-  sitemap: { found: false, url: null, urlCount: null, isIndex: false },
-  checkedAt,
-});
+const buildReport = async (input: string, target: URL, dns: DnsCache): Promise<AuditReport> => {
+  const checkedAt = new Date().toISOString();
+  const { response, hops, finalUrl, elapsedMs } = await followRedirects(target, dns);
+  const [{ text, bytes }, httpRedirectsToHttps, { robots, sitemap }] = await Promise.all([
+    readBodyLimited(response),
+    checkHttpsUpgrade(target.hostname, dns),
+    auditRobotsAndSitemap(new URL(finalUrl).origin, dns),
+  ]);
 
-const createSuccessAuditResponse = (
-  input: string,
-  target: URL,
-  checkedAt: string,
-  response: Response,
-  hops: RedirectHop[],
-  finalUrl: string,
-  elapsedMs: number,
-  text: string,
-  bytes: number,
-  httpRedirectsToHttps: boolean | null,
-  robotsAndSitemap: { robots: RobotsReport | null; sitemap: AuditResponse['sitemap'] },
-): AuditResponse => {
   const header = (name: string): string | null => response.headers.get(name);
-  const contentType = header('content-type') ?? '';
-  const isHtml = contentType.includes('html') || /<html/i.test(text.slice(0, 500));
+  const isHtml = (header('content-type') ?? '').includes('html') || /<html/i.test(text.slice(0, 500));
+  const contentEncoding = header('content-encoding');
+  const server = header('server');
 
   return {
     ok: response.ok,
@@ -495,13 +483,11 @@ const createSuccessAuditResponse = (
     servedOverHttps: finalUrl.startsWith('https://'),
     httpRedirectsToHttps,
     edgeResponseMs: elapsedMs,
-    server: header('server'),
+    server,
     poweredBy: header('x-powered-by'),
     cacheControl: header('cache-control'),
-    contentEncoding: header('content-encoding'),
-    compressed:
-      header('content-encoding') !== null ||
-      /cloudflare|vercel|netlify|cloudfront|fastly|akamai/i.test(header('server') ?? ''),
+    contentEncoding,
+    compressed: contentEncoding !== null || /cloudflare|vercel|netlify|cloudfront|fastly|akamai/i.test(server ?? ''),
     securityHeaders: {
       hsts: header('strict-transport-security'),
       contentTypeOptions: header('x-content-type-options'),
@@ -511,8 +497,8 @@ const createSuccessAuditResponse = (
       permissionsPolicy: header('permissions-policy'),
     },
     html: isHtml ? parseHtml(text, bytes) : null,
-    robots: robotsAndSitemap.robots,
-    sitemap: robotsAndSitemap.sitemap,
+    robots,
+    sitemap,
     checkedAt,
   };
 };
@@ -520,34 +506,8 @@ const createSuccessAuditResponse = (
 const runAudit = async (input: string): Promise<AuditResponse> => {
   const dns = createAuditDns();
   const target = await normalizeTarget(input, dns);
-  const checkedAt = new Date().toISOString();
-
-  if (!target) {
-    return createErrorAuditResponse(input, 'Domínio inválido. Use o formato exemplo.com.br', checkedAt);
-  }
-
-  const { response, hops, finalUrl, elapsedMs } = await followRedirects(target, dns);
-  const finalOrigin = new URL(finalUrl).origin;
-
-  const [{ text, bytes }, httpRedirectsToHttps, robotsAndSitemap] = await Promise.all([
-    readBodyLimited(response),
-    checkHttpsUpgrade(target.hostname, dns),
-    auditRobotsAndSitemap(finalOrigin, dns),
-  ]);
-
-  return createSuccessAuditResponse(
-    input,
-    target,
-    checkedAt,
-    response,
-    hops,
-    finalUrl,
-    elapsedMs,
-    text,
-    bytes,
-    httpRedirectsToHttps,
-    robotsAndSitemap
-  );
+  if (!target) return { ok: false, error: 'Domínio inválido. Use o formato exemplo.com.br', input };
+  return buildReport(input, target, dns);
 };
 
 const isTimeout = (error: unknown): boolean =>
@@ -612,7 +572,7 @@ const AUDIT_CACHE_MAX_CHARS = 2_000_000;
 export const auditCache = new IsolateCache(AUDIT_CACHE_TTL_MS, AUDIT_CACHE_MAX_CHARS);
 
 const isCacheableAudit = (report: AuditResponse): boolean =>
-  report.ok && !report.error && report.robots !== null && !report.sitemap.error;
+  report.error === undefined && report.ok && report.robots !== null && !report.sitemap.error;
 
 export const PAGESPEED_UPSTREAM_LIMITS = {
   perBlockPerMinute: 4,
@@ -790,9 +750,7 @@ type RateLimitBucket = keyof typeof RATE_LIMITS;
 export const rateLimitClient = (ip: string): string => {
   const groups = parseIpv6(canonicalHost(ip));
   if (!groups) return ip;
-  if (groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff) {
-    return [groups[6]! >> 8, groups[6]! & 0xff, groups[7]! >> 8, groups[7]! & 0xff].join('.');
-  }
+  if (isIpv4Mapped(groups)) return embeddedIpv4(groups[6], groups[7]).join('.');
   return `${groups.slice(0, 4).map((g) => g.toString(16)).join(':')}::/64`;
 };
 
@@ -802,36 +760,43 @@ export const rateLimitPrefix = (client: string): string => {
   return octets ? `${octets.slice(0, 3).join('.')}.0/24` : client;
 };
 
+const liveRecord = (key: string, now: number): RateLimitRecord | undefined => {
+  const record = rateLimitCache.get(key);
+  if (!record || record.expiresAt > now) return record;
+  rateLimitCache.delete(key);
+  return undefined;
+};
+
+const dropExpiredRecords = (now: number): void => {
+  for (const [entry, value] of rateLimitCache) {
+    if (value.expiresAt > now) break;
+    rateLimitCache.delete(entry);
+  }
+};
+
+const evictOldestIfFull = (): void => {
+  if (rateLimitCache.size < RATE_LIMIT_MAX_ENTRIES) return;
+  const oldest = rateLimitCache.keys().next().value;
+  if (oldest !== undefined) rateLimitCache.delete(oldest);
+};
+
 const consumeRateLimit = (bucket: RateLimitBucket, client: string, prefix: string, now: number): number | null => {
-  const max = RATE_LIMITS[bucket];
   const prefixKey = `${bucket}:${prefix}`;
   let key = `${bucket}:${client}`;
-  let record = rateLimitCache.get(key);
+  let record = liveRecord(key, now);
 
-  if (!record || record.expiresAt <= now) {
-    rateLimitCache.delete(key);
-    for (const [entry, value] of rateLimitCache) {
-      if (value.expiresAt > now) break;
-      rateLimitCache.delete(entry);
-    }
-    record = undefined;
+  if (!record) {
+    dropExpiredRecords(now);
     const full = rateLimitCache.size >= RATE_LIMIT_MAX_ENTRIES;
     if (full || (rateLimitCache.prefixSlots.get(prefixKey) ?? 0) >= RATE_LIMIT_PREFIX_SLOTS) {
       key = prefixKey;
-      record = rateLimitCache.get(key);
-      if (record && record.expiresAt <= now) {
-        rateLimitCache.delete(key);
-        record = undefined;
-      }
-      if (!record && rateLimitCache.size >= RATE_LIMIT_MAX_ENTRIES) {
-        const oldest = rateLimitCache.keys().next().value;
-        if (oldest !== undefined) rateLimitCache.delete(oldest);
-      }
+      record = liveRecord(key, now);
+      if (!record) evictOldestIfFull();
     }
   }
 
   if (record) {
-    if (record.count >= max) return Math.ceil((record.expiresAt - now) / 1000);
+    if (record.count >= RATE_LIMITS[bucket]) return Math.ceil((record.expiresAt - now) / 1000);
     record.count += 1;
     return null;
   }
@@ -871,33 +836,70 @@ const countEvent = (env: Env, event: AggregateEvent, status: '' | 'ok' | 'error'
   }
 };
 
+const admit = (
+  request: Request,
+  bucket: RateLimitBucket,
+  headers: Record<string, string>,
+): { admitted: true; prefix: string } | { admitted: false; response: Response } => {
+  const clientIp = request.headers.get('cf-connecting-ip');
+  if (!clientIp) {
+    return { admitted: false, response: json({ error: 'Endereço do cliente não confirmado.' }, 403, headers) };
+  }
+  const client = rateLimitClient(clientIp);
+  const prefix = rateLimitPrefix(client);
+  const retryAfter = consumeRateLimit(bucket, client, prefix, Date.now());
+  if (retryAfter === null) return { admitted: true, prefix };
+  return {
+    admitted: false,
+    response: json({ error: 'Muitas requisições. Tente novamente mais tarde.', code: 'rate_limited' }, 429, {
+      ...headers,
+      'retry-after': retryAfter.toString(),
+    }),
+  };
+};
+
+const readClickEvent = async (request: Request): Promise<'whatsapp_result_click' | 'whatsapp_form_click' | null> => {
+  try {
+    const { text, bytes } = await readBodyLimited(new Response(request.body), 64, 2000);
+    if (bytes >= 64) return null;
+    return text === 'whatsapp_result_click' || text === 'whatsapp_form_click' ? text : null;
+  } catch {
+    return null;
+  }
+};
+
 const recordClick = async (request: Request, env: Env, headers: Record<string, string>): Promise<Response> => {
   const replyHeaders = { ...headers, 'cache-control': 'no-store' };
   if (request.method !== 'POST') return json({ error: 'Método não permitido' }, 405, replyHeaders);
-  const clientIp = request.headers.get('cf-connecting-ip');
-  if (!clientIp) return json({ error: 'Endereço do cliente não confirmado.' }, 403, replyHeaders);
-  const client = rateLimitClient(clientIp);
-  const prefix = rateLimitPrefix(client);
-  const retryAfter = consumeRateLimit('events', client, prefix, Date.now());
-  if (retryAfter !== null) {
-    return json({ error: 'Muitas requisições. Tente novamente mais tarde.', code: 'rate_limited' }, 429, {
-      ...replyHeaders,
-      'retry-after': retryAfter.toString(),
-    });
-  }
-  let event: string;
-  try {
-    const body = await readBodyLimited(new Response(request.body), 64, 2000);
-    if (body.bytes >= 64) return json({ error: 'Evento inválido.' }, 400, replyHeaders);
-    event = body.text;
-  } catch {
-    return json({ error: 'Evento inválido.' }, 400, replyHeaders);
-  }
-  if (event !== 'whatsapp_result_click' && event !== 'whatsapp_form_click') {
-    return json({ error: 'Evento inválido.' }, 400, replyHeaders);
-  }
+  const gate = admit(request, 'events', replyHeaders);
+  if (!gate.admitted) return gate.response;
+  const event = await readClickEvent(request);
+  if (!event) return json({ error: 'Evento inválido.' }, 400, replyHeaders);
   countEvent(env, event);
   return new Response(null, { status: 204, headers: replyHeaders });
+};
+
+const audit = async (url: URL, env: Env, headers: Record<string, string>): Promise<Response> => {
+  const input = url.searchParams.get('url');
+  if (!input) return json({ error: 'Parâmetro "url" é obrigatório.' }, 400, headers);
+
+  countEvent(env, 'audit_started');
+  const reply = (report: AuditResponse): Response => {
+    countEvent(env, 'audit_completed', report.ok ? 'ok' : 'error');
+    const cacheControl = report.error === undefined ? `public, max-age=${AUDIT_MAX_AGE_S}` : 'no-store';
+    return json(report, 200, { ...headers, 'cache-control': cacheControl });
+  };
+  const cacheKey = parseTarget(input)?.href;
+  const cached = cacheKey ? auditCache.get(cacheKey, Date.now()) : null;
+  if (cached !== null) return reply({ ...(JSON.parse(cached) as AuditReport), input });
+
+  try {
+    const report = await runAudit(input);
+    if (cacheKey && isCacheableAudit(report)) auditCache.set(cacheKey, JSON.stringify(report), Date.now());
+    return reply(report);
+  } catch (error) {
+    return reply({ ok: false, error: auditErrorMessage(error), input });
+  }
 };
 
 const handle = async (request: Request, url: URL, env: Env): Promise<Response> => {
@@ -908,63 +910,29 @@ const handle = async (request: Request, url: URL, env: Env): Promise<Response> =
 
   const origin = request.headers.get('origin');
   const headers = corsHeaders(origin, env);
+  const trustedOrigin = origin !== null && allowedOrigins(env).includes(origin);
+  const forbidden = () => json({ error: 'Origem não autorizada.' }, 403, headers);
+  const preflight = () => new Response(null, { status: 204, headers });
 
   if (url.pathname === '/events') {
-    if (!origin || !allowedOrigins(env).includes(origin)) {
-      return json({ error: 'Origem não autorizada.' }, 403, headers);
-    }
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
-    return recordClick(request, env, headers);
+    if (!trustedOrigin) return forbidden();
+    return request.method === 'OPTIONS' ? preflight() : recordClick(request, env, headers);
   }
 
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  if (request.method === 'OPTIONS') return preflight();
   if (request.method !== 'GET') return json({ error: 'Método não permitido' }, 405, headers);
 
-  const clientIp = request.headers.get('cf-connecting-ip');
-  if (!clientIp) return json({ error: 'Endereço do cliente não confirmado.' }, 403, headers);
+  const gate = admit(request, url.pathname === '/pagespeed' ? 'pagespeed' : 'audit', headers);
+  if (!gate.admitted) return gate.response;
+  if (!trustedOrigin) return forbidden();
 
-  const bucket = url.pathname === '/pagespeed' ? 'pagespeed' : 'audit';
-  const client = rateLimitClient(clientIp);
-  const prefix = rateLimitPrefix(client);
-  const retryAfter = consumeRateLimit(bucket, client, prefix, Date.now());
-  if (retryAfter !== null) {
-    return json({ error: 'Muitas requisições. Tente novamente mais tarde.', code: 'rate_limited' }, 429, {
-      ...headers,
-      'retry-after': retryAfter.toString(),
-    });
-  }
-
-  if (!origin || !allowedOrigins(env).includes(origin)) {
-    return json({ error: 'Origem não autorizada.' }, 403, headers);
-  }
-
-  if (url.pathname === '/pagespeed') return proxyPageSpeed(url, env, headers, prefix);
-  if (url.pathname !== '/audit') {
-    return json({ error: 'Rota não encontrada. Use /audit?url=exemplo.com.br' }, 404, headers);
-  }
-
-  const input = url.searchParams.get('url');
-  if (!input) return json({ error: 'Parâmetro "url" é obrigatório.' }, 400, headers);
-
-  countEvent(env, 'audit_started');
-  const auditReply = (report: AuditResponse): Response => {
-    countEvent(env, 'audit_completed', report.ok ? 'ok' : 'error');
-    return json(report, 200, {
-      ...headers,
-      'cache-control': report.error ? 'no-store' : `public, max-age=${AUDIT_MAX_AGE_S}`,
-    });
-  };
-  const cacheKey = parseTarget(input)?.href;
-  const cached = cacheKey ? auditCache.get(cacheKey, Date.now()) : null;
-  if (cached !== null) return auditReply({ ...(JSON.parse(cached) as AuditResponse), input });
-
-  try {
-    const report = await runAudit(input);
-    if (cacheKey && isCacheableAudit(report)) auditCache.set(cacheKey, JSON.stringify(report), Date.now());
-    return auditReply(report);
-  } catch (error) {
-    countEvent(env, 'audit_completed', 'error');
-    return json({ ok: false, error: auditErrorMessage(error), input }, 200, { ...headers, 'cache-control': 'no-store' });
+  switch (url.pathname) {
+    case '/pagespeed':
+      return proxyPageSpeed(url, env, headers, gate.prefix);
+    case '/audit':
+      return audit(url, env, headers);
+    default:
+      return json({ error: 'Rota não encontrada. Use /audit?url=exemplo.com.br' }, 404, headers);
   }
 };
 

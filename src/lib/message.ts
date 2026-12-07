@@ -3,6 +3,12 @@ import { buildWhatsAppUrl } from './config';
 import { normalizeDomain } from './dominio';
 import type { AuditResult } from './types';
 
+const mainProblems = ({ findings }: AuditResult): string[] =>
+  findings
+    .filter(({ severity }) => severity === 'critical' || severity === 'warning')
+    .slice(0, 3)
+    .map(({ title }, index) => `${index + 1}. ${title}`);
+
 export const auditWhatsAppUrl = (result: AuditResult | null, domain?: string): string => {
   if (!result) {
     const target = domain ? ` sobre o projeto ${domain}` : '';
@@ -11,15 +17,13 @@ export const auditWhatsAppUrl = (result: AuditResult | null, domain?: string): s
     );
   }
 
-  const problems = result.findings
-    .filter((f) => f.severity === 'critical' || f.severity === 'warning')
-    .slice(0, 3);
-
+  const { verdict } = result;
+  const problems = mainProblems(result);
   const lines = [
     `Olá Pedro, analisei o projeto ${result.domain} na sua página.`,
-    result.score ? `Resultado da análise: ${result.score.value}/100 (${result.score.label}).` : '',
+    verdict.kind === 'scored' ? `Resultado da análise: ${verdict.value}/100 (${verdict.label}).` : '',
     problems.length > 0 ? `Principais pontos encontrados:` : '',
-    ...problems.map((finding, index) => `${index + 1}. ${finding.title}`),
+    ...problems,
     '',
     'Gostaria de entender como podemos resolver e colocar em produção.',
   ].filter(Boolean);
@@ -51,14 +55,9 @@ export const briefingWhatsAppUrl = (briefing: Briefing, result: AuditResult | nu
   if (site) lines.push(`Link / Site atual: ${site}`);
 
   if (result && result.domain === normalizeDomain(site)) {
-    if (result.score) lines.push(`Resultado do diagnóstico: ${result.score.value}/100.`);
-    const problems = result.findings
-      .filter((f) => f.severity === 'critical' || f.severity === 'warning')
-      .slice(0, 3);
-    if (problems.length > 0) {
-      lines.push('Pontos encontrados na análise:');
-      lines.push(...problems.map((f, i) => `${i + 1}. ${f.title}`));
-    }
+    if (result.verdict.kind === 'scored') lines.push(`Resultado do diagnóstico: ${result.verdict.value}/100.`);
+    const problems = mainProblems(result);
+    if (problems.length > 0) lines.push('Pontos encontrados na análise:', ...problems);
   }
 
   if (briefing.notes.trim()) lines.push(`Detalhes (ferramenta, erros, integrações): ${briefing.notes.trim()}`);

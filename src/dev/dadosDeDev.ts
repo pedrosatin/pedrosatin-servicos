@@ -1,9 +1,12 @@
 import { createSteps } from '../lib/audit';
-import { buildFindings, scoreFromFindings } from '../lib/findings';
+import { buildFindings, verdictFor } from '../lib/findings';
 import type {
   AuditResult,
   AuditStep,
   ContentReport,
+  Measurements,
+  StepId,
+  StepState,
   DnsReport,
   DomainRegistration,
   EmailAuthReport,
@@ -94,19 +97,17 @@ const pagespeed = (
   fetchedAt: '2026-11-14T22:51:00Z',
 });
 
-const montar = (parcial: Omit<AuditResult, 'findings' | 'score'>): AuditResult => {
-  const findings = buildFindings({ ...parcial, findings: [], score: null });
-  return { ...parcial, findings, score: scoreFromFindings(findings, parcial.coverage) };
+const montar = (medidas: Measurements, faltas: string[] = []): AuditResult => {
+  const findings = buildFindings(medidas);
+  return { ...medidas, findings, verdict: verdictFor(findings, faltas) };
 };
-
-type IdDaEtapa = 'dns' | 'registro' | 'email' | 'conteudo' | 'pagespeed';
 
 const etapas = (
   dominio: string,
-  detalhes: Record<IdDaEtapa, [AuditStep['status'], string, number]>,
+  detalhes: Record<StepId, [Extract<StepState, { durationMs: number }>['status'], string, number]>,
 ): AuditStep[] =>
   createSteps(dominio).map((step) => {
-    const [status, detail, durationMs] = detalhes[step.id as IdDaEtapa];
+    const [status, detail, durationMs] = detalhes[step.id];
     return { ...step, status, detail, durationMs };
   });
 
@@ -152,7 +153,6 @@ const demo = (): DadosDeDev => {
       domain: DOMINIO_DEMO,
       startedAt: '2026-11-14T22:50:00Z',
       finishedAt: '2026-11-14T22:51:00Z',
-      coverage: { complete: true, missing: [] },
       dns: {
         domain: DOMINIO_DEMO,
         resolves: true,
@@ -200,7 +200,6 @@ const pior = (): DadosDeDev => ({
     domain: DOMINIO_LONGO,
     startedAt: '2026-11-14T22:50:00Z',
     finishedAt: '2026-11-14T22:51:00Z',
-    coverage: { complete: true, missing: [] },
     dns: dnsDoPior,
     email: emailSemMx,
     registration: registroDoPior,
@@ -235,7 +234,6 @@ const incompleta = (): DadosDeDev => {
       domain: DOMINIO_LONGO,
       startedAt: '2026-11-14T22:50:00Z',
       finishedAt: '2026-11-14T22:51:00Z',
-      coverage: { complete: false, missing: ['medição do Google (PageSpeed)'] },
       dns: dnsDoPior,
       email: emailSemMx,
       registration: registroDoPior,
@@ -245,7 +243,7 @@ const incompleta = (): DadosDeDev => {
       pagespeed: null,
       pagespeedError: erro,
       contentError: null,
-    }),
+    }, ['medição do Google (PageSpeed)']),
     steps: etapas(DOMINIO_LONGO, {
       dns: ['done', '1 registro A · sem MX', 412],
       registro: ['done', 'Registro.br (NIC.br)', 1184],

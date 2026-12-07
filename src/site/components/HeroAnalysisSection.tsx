@@ -19,7 +19,39 @@ const comScreenshot = (mobile: PageSpeedReport | null): mobile is PageSpeedRepor
 
 type SeverityCounts = Record<Severity, number>;
 
+const ROTULO_DA_FASE: Record<AuditPhase, string> = {
+  idle: 'pronta',
+  running: 'em andamento',
+  done: 'concluída',
+  error: 'pronta',
+};
+
 const ORDEM_DAS_CONTAGENS: Severity[] = ['critical', 'warning', 'info', 'good'];
+
+const TelaDoAparelho: React.FC<{ phase: AuditPhase; mobile: PageSpeedReport | null; domain: string | undefined }> = ({
+  phase,
+  mobile,
+  domain,
+}) => {
+  if (comScreenshot(mobile)) {
+    return <img className="lp-entrada-captura" src={mobile.screenshot} alt={`Como ${domain} aparece em um celular`} />;
+  }
+  if (phase === 'running') {
+    return (
+      <div className="lp-device-loading">
+        <span />
+        <span />
+        <span />
+      </div>
+    );
+  }
+  return (
+    <div className="lp-device-idle">
+      <p>A captura do seu site aparece aqui</p>
+      <span>gerada pelo Google num celular simulado</span>
+    </div>
+  );
+};
 
 interface HeroAnalysisSectionProps {
   phase: AuditPhase;
@@ -114,7 +146,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
               análise{domain ? `: ${domain}` : ''}
             </span>
             <span className="lp-terminal-meta">
-              {phase === 'running' ? 'em andamento' : phase === 'done' ? 'concluída' : 'pronta'}
+              {ROTULO_DA_FASE[phase]}
             </span>
           </div>
 
@@ -207,24 +239,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
           <div className="lp-device">
             <DeviceStatusBar time={deviceTime} />
             <div className="lp-device-screen">
-              {comScreenshot(mobile) ? (
-                <img
-                  className="lp-entrada-captura"
-                  src={mobile.screenshot}
-                  alt={`Como ${result?.domain} aparece em um celular`}
-                />
-              ) : phase === 'running' ? (
-                <div className="lp-device-loading">
-                  <span />
-                  <span />
-                  <span />
-                </div>
-              ) : (
-                <div className="lp-device-idle">
-                  <p>A captura do seu site aparece aqui</p>
-                  <span>gerada pelo Google num celular simulado</span>
-                </div>
-              )}
+              <TelaDoAparelho phase={phase} mobile={mobile} domain={result?.domain} />
             </div>
           </div>
           <p className="lp-device-caption">
@@ -240,11 +255,11 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
         </div>
       </div>
 
-      {result && !result.coverage.complete && (
+      {result?.verdict.kind === 'incomplete' && (
         <div className="lp-incomplete lp-entrada-veredito">
           <h2>Análise incompleta</h2>
           <p>
-            Não foi possível concluir {result.coverage.missing.join(' e ')}. Sem isso, não há
+            Não foi possível concluir {result.verdict.missing.join(' e ')}. Sem isso, não há
             base para dar uma nota: a ausência de defeitos encontrados significaria apenas que
             essa parte não foi olhada. O que aparece abaixo se limita ao que realmente
             respondeu.
@@ -254,15 +269,15 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
 
       {result && counts && (
         <div
-          className={`lp-verdict lp-entrada-veredito ${result.score ? '' : 'no-score'}`}
+          className={`lp-verdict lp-entrada-veredito ${result.verdict.kind === 'scored' ? '' : 'no-score'}`}
           id={ID_RESULTADO}
           tabIndex={-1}
         >
-          {result.score && (
+          {result.verdict.kind === 'scored' && (
             <div className="lp-verdict-score">
-              <span className="lp-verdict-value">{result.score.value}</span>
+              <span className="lp-verdict-value">{result.verdict.value}</span>
               <span className="lp-verdict-max">/100</span>
-              <span className="lp-verdict-label">{result.score.label}</span>
+              <span className="lp-verdict-label">{result.verdict.label}</span>
             </div>
           )}
           <div className="lp-verdict-counts">
