@@ -23,9 +23,9 @@ export const PROFILE = {
 export const AUDIT_ENDPOINT: string =
   import.meta.env.VITE_AUDIT_ENDPOINT ?? 'http://localhost:8787';
 
-type CaseStudyKind = 'cliente' | 'proprio';
+export type CaseStudyKind = 'cliente' | 'proprio';
 
-interface CaseStudyEvidence {
+export interface CaseStudyEvidence {
   text: string;
   measuredAt: string;
 }

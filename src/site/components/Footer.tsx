@@ -1,7 +1,8 @@
 import React from 'react';
-import { CONTACT, PROFILE } from '../../lib/config';
-import { contatoWhatsAppUrl } from '../../lib/message';
+import { CONTACT, PROFILE, buildWhatsAppUrl } from '../../lib/config';
 import { SECOES_DO_MENU } from '../secoesDoMenu';
+
+const URL_WHATSAPP_RODAPE = buildWhatsAppUrl('Olá Pedro, vim pela sua página de serviços.');
 
 interface FooterProps {
   fundoAlternado?: boolean;
@@ -23,7 +24,7 @@ export const Footer: React.FC<FooterProps> = ({ fundoAlternado = false }) => (
             <span className="lp-footer-contact-label">WhatsApp</span>
             <a
               className="lp-footer-whatsapp"
-              href={contatoWhatsAppUrl()}
+              href={URL_WHATSAPP_RODAPE}
               target="_blank"
               rel="noopener noreferrer"
             >

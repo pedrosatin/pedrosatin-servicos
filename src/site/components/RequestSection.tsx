@@ -1,7 +1,7 @@
 import { countWhatsAppClick } from '../../lib/analytics';
 import React from 'react';
-import { CONTACT } from '../../lib/config';
-import { briefingWhatsAppUrl, contatoWhatsAppUrl, type Briefing } from '../../lib/message';
+import { CONTACT, buildWhatsAppUrl } from '../../lib/config';
+import { briefingWhatsAppUrl, type Briefing } from '../../lib/message';
 import { ETAPAS_DEPOIS, TEXTO_NOTA_FORMULARIO } from '../../lib/prazos';
 import { NEED_OPTIONS } from '../../lib/services';
 import type { AuditResult } from '../../lib/types';
@@ -179,7 +179,7 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
             <div className="lp-request-contact">
               <span>WhatsApp</span>
               <a
-                href={contatoWhatsAppUrl()}
+                href={buildWhatsAppUrl('Olá Pedro, vim pela sua página de serviços.')}
                 target="_blank"
                 rel="noopener noreferrer"
               >

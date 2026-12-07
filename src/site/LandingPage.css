@@ -744,6 +744,10 @@
   color: var(--rust);
 }
 
+.lp-glyph.skipped {
+  color: var(--ink-faint);
+}
+
 .lp-waiting,
 .lp-terminal-summary,
 .lp-error {
