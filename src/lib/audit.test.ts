@@ -22,14 +22,10 @@ describe('audit', () => {
   const mockResolvedValues = () => {
     const mockRegistration: DomainRegistration = {
       found: false,
-      domain: 'example.com',
       registrar: null,
       registeredAt: null,
       expiresAt: null,
-      changedAt: null,
       daysToExpire: null,
-      status: [],
-      nameservers: [],
       dnssec: false,
       source: null,
     };
@@ -73,24 +69,17 @@ describe('audit', () => {
       },
       lab: {
         lcpMs: null,
-        fcpMs: null,
-        cls: null,
-        tbtMs: null,
-        speedIndexMs: null,
         serverResponseMs: null,
         totalBytes: null,
       },
       field: {
         available: false,
-        overall: null,
-        lcp: { p75: null, category: null },
-        cls: { p75: null, category: null },
-        inp: { p75: null, category: null },
+        lcp: { p75: null, },
+        cls: { p75: null, },
+        inp: { p75: null, },
         origin: false,
       },
       screenshot: null,
-      screenshotSize: null,
-      opportunities: [],
       fetchedAt: new Date().toISOString(),
     };
 
@@ -104,16 +93,11 @@ describe('audit', () => {
     [['192.0.2.1', '192.0.2.2'], '2 registros A'],
   ])('o detalhe do DNS com %j diz "%s"', async (a, esperado) => {
     vi.spyOn(sources, 'fetchDns').mockResolvedValue({
-      domain: 'example.com',
       resolves: true,
       a,
-      aaaa: [],
-      ns: [],
       mx: [],
       txt: [],
-      cname: [],
       hosting: null,
-      dnsProvider: null,
     });
     vi.spyOn(sources, 'fetchEmailAuth').mockResolvedValue({
       hasMx: false,
