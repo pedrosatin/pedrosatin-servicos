@@ -21,24 +21,17 @@ const pagespeed = (strategy: 'mobile' | 'desktop'): PageSpeedReport => ({
   scores: { performance: 50, seo: 50, accessibility: 50, bestPractices: 50 },
   lab: {
     lcpMs: 1000,
-    fcpMs: 1000,
-    cls: 0,
-    tbtMs: 100,
-    speedIndexMs: 1000,
     serverResponseMs: 100,
     totalBytes: 1000,
   },
   field: {
     available: false,
     origin: true,
-    overall: 'FAST',
-    lcp: { p75: 100, category: 'FAST' },
-    cls: { p75: 0, category: 'FAST' },
-    inp: { p75: 0, category: 'FAST' },
+    lcp: { p75: 100, },
+    cls: { p75: 0, },
+    inp: { p75: 0, },
   },
   screenshot: null,
-  screenshotSize: null,
-  opportunities: [],
   fetchedAt: '2026-11-14T12:00:00.000Z',
 });
 
@@ -50,8 +43,6 @@ const achados: Finding[] = [
 
 const resultado = (domain: string, comPagespeed: boolean): AuditResult => ({
   domain,
-  startedAt: '2026-11-14T12:00:00.000Z',
-  finishedAt: '2026-11-14T12:00:30.000Z',
   dns: null,
   email: null,
   registration: null,

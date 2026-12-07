@@ -3,11 +3,14 @@ import { buildWhatsAppUrl } from './config';
 import { normalizeDomain } from './dominio';
 import type { AuditResult } from './types';
 
-const mainProblems = ({ findings }: AuditResult): string[] =>
+const principaisProblemas = ({ findings }: AuditResult): string[] =>
   findings
     .filter(({ severity }) => severity === 'critical' || severity === 'warning')
     .slice(0, 3)
     .map(({ title }, index) => `${index + 1}. ${title}`);
+
+export const contatoWhatsAppUrl = (): string =>
+  buildWhatsAppUrl('Olá Pedro, vim pela sua página de serviços.');
 
 export const auditWhatsAppUrl = (result: AuditResult | null, domain?: string): string => {
   if (!result) {
@@ -17,11 +20,10 @@ export const auditWhatsAppUrl = (result: AuditResult | null, domain?: string): s
     );
   }
 
-  const { verdict } = result;
-  const problems = mainProblems(result);
+  const problems = principaisProblemas(result);
   const lines = [
     `Olá Pedro, analisei o projeto ${result.domain} na sua página.`,
-    verdict.kind === 'scored' ? `Resultado da análise: ${verdict.value}/100 (${verdict.label}).` : '',
+    result.score ? `Resultado da análise: ${result.score.value}/100 (${result.score.label}).` : '',
     problems.length > 0 ? `Principais pontos encontrados:` : '',
     ...problems,
     '',
@@ -55,8 +57,8 @@ export const briefingWhatsAppUrl = (briefing: Briefing, result: AuditResult | nu
   if (site) lines.push(`Link / Site atual: ${site}`);
 
   if (result && result.domain === normalizeDomain(site)) {
-    if (result.verdict.kind === 'scored') lines.push(`Resultado do diagnóstico: ${result.verdict.value}/100.`);
-    const problems = mainProblems(result);
+    if (result.score) lines.push(`Resultado do diagnóstico: ${result.score.value}/100.`);
+    const problems = principaisProblemas(result);
     if (problems.length > 0) lines.push('Pontos encontrados na análise:', ...problems);
   }
 

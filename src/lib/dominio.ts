@@ -10,7 +10,6 @@ export const normalizeDomain = (input: string): string =>
 
 export const isValidDomain = (domain: string): boolean =>
   /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(domain) &&
-  domain.includes('.') &&
   domain.length <= 253 &&
   domain.split('.').every((rotulo) => rotulo.length <= 63);
 
