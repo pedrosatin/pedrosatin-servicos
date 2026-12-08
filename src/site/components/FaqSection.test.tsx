@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { render } from '@testing-library/react';
 import { expect, describe, test } from 'vitest';
 import { FaqSection } from './FaqSection';

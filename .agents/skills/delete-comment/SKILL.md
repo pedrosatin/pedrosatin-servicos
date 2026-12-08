@@ -54,7 +54,7 @@ lines disappear when the comment goes.
    tests are the proof. For JSX, remove the whole `{/* … */}` (leaving `{}`
    breaks the tree).
 6. **Ratchet:** `node scripts/check-comments.mjs --update` after counts drop.
-   The baseline never rises. Wire stays on `npm run lint` / `npm run check`.
+   The baseline never rises. The ratchet is manual: not part of lint or CI.
 7. **Report** category counts, exceptions kept, ADRs, ticket paths, lines
    removed this pass, baseline remaining, and total lines shed when the
    baseline hits zero (`removed + baseline`).

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { render } from '@testing-library/react';
 import { fireEvent, screen } from '@testing-library/react';
 import { expect, describe, test, vi } from 'vitest';
