@@ -39,8 +39,9 @@ runs:
       shell: bash
       run: npm test
 
+    # Sem `tsc -b`: o passo "Type check" acima já rodou.
     - name: Build site & SSG prerender
       shell: bash
-      run: npm run build
+      run: npm run build:ci
       env:
         VITE_AUDIT_ENDPOINT: ${{ inputs.audit-endpoint }}

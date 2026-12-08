@@ -11,7 +11,7 @@
 
 ```bash
 npm run check        # Executa lint (oxlint), typecheck (tsc app + worker) e testes (vitest)
-npm run lint         # oxlint + ratchet de comentários
+npm run lint         # oxlint
 npm run typecheck    # tsc -b && tsc -p worker/tsconfig.json --noEmit
 npm test             # vitest run
 npm run build        # build do client, SSR e prerender
@@ -27,4 +27,4 @@ Interactive dashboard at `.scratch/index.html`.
 Single-context convention (`docs/`). ADRs em `docs/adr/`.
 
 ### delete-comment
-Skill em `.agents/skills/delete-comment` (symlink em `.claude/skills/`). Ratchet: `node scripts/check-comments.mjs`.
+Skill em `.agents/skills/delete-comment` (symlink em `.claude/skills/`). Ratchet manual, fora do lint e do CI: `npm run check-comments`.

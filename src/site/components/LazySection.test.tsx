@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { lazy } from 'react';
 import { render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
