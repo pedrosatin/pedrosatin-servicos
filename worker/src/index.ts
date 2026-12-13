@@ -1,6 +1,17 @@
 import { parseDohResponse, parseUpstreamError } from './guards.ts';
+import {
+  canonicalHost,
+  embeddedIpv4,
+  ipVerdict,
+  isInternalName,
+  isIpv4Mapped,
+  parseIpv4,
+  parseIpv6,
+} from './ip.ts';
 import { countSitemapUrls, isSitemapIndex, parseHtml, parseRobots } from './parse.ts';
 import type { AuditReport, AuditResponse, RedirectHop, RobotsReport, SitemapReport } from '../../shared/report-types.ts';
+
+export { canonicalHost, ipVerdict, isInternalName };
 
 interface Env {
   ALLOWED_HOSTS?: string;
@@ -72,107 +83,6 @@ const json = (data: unknown, status: number, headers: Record<string, string>): R
     },
   });
 
-export const isInternalName = (host: string): boolean =>
-  host === 'localhost' ||
-  host.endsWith('.localhost') ||
-  host.endsWith('.local') ||
-  host.endsWith('.internal') ||
-  host.endsWith('.home.arpa');
-
-export const canonicalHost = (hostname: string): string => {
-  let host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  try {
-    const url = new URL(host.includes(':') ? `http://[${host}]` : `http://${host}`);
-    host = url.hostname.replace(/^\[|\]$/g, '');
-  } catch {
-  }
-  return host.replace(/\.$/, '');
-};
-
-type Ipv4 = [number, number, number, number];
-type Ipv6 = [number, number, number, number, number, number, number, number];
-
-const isIpv4 = (octets: number[]): octets is Ipv4 => octets.length === 4 && octets.every((octet) => octet <= 255);
-const isIpv6 = (groups: number[]): groups is Ipv6 => groups.length === 8 && !groups.some(Number.isNaN);
-
-const parseIpv4 = (host: string): Ipv4 | null => {
-  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return null;
-  const octets = host.split('.').map(Number);
-  return isIpv4(octets) ? octets : null;
-};
-
-const hexGroups = (part: string): number[] =>
-  part === '' ? [] : part.split(':').map((g) => (/^[0-9a-f]{1,4}$/.test(g) ? parseInt(g, 16) : NaN));
-
-const parseIpv6 = (host: string): Ipv6 | null => {
-  if (!host.includes(':')) return null;
-  let text = host;
-  const tail: number[] = [];
-  const dotted = /(\d{1,3}(?:\.\d{1,3}){3})$/.exec(text);
-  if (dotted) {
-    const v4 = parseIpv4(dotted[0]);
-    if (!v4) return null;
-    const [a, b, c, d] = v4;
-    tail.push((a << 8) | b, (c << 8) | d);
-    text = text.slice(0, dotted.index);
-    if (!text.endsWith('::')) text = text.slice(0, -1);
-  }
-  const [before = '', after, extra] = text.split('::');
-  if (extra !== undefined) return null;
-  const head = hexGroups(before);
-  let all = [...head, ...tail];
-  if (after !== undefined) {
-    const rest = hexGroups(after);
-    const missing = 8 - head.length - rest.length - tail.length;
-    if (missing < 1) return null;
-    all = [...head, ...Array.from<number>({ length: missing }).fill(0), ...rest, ...tail];
-  }
-  return isIpv6(all) ? all : null;
-};
-
-const INTERNAL_IPV4_RANGES: [Ipv4, number][] = [
-  [[0, 0, 0, 0], 8],
-  [[10, 0, 0, 0], 8],
-  [[100, 64, 0, 0], 10],
-  [[127, 0, 0, 0], 8],
-  [[169, 254, 0, 0], 16],
-  [[172, 16, 0, 0], 12],
-  [[192, 0, 0, 0], 24],
-  [[192, 0, 2, 0], 24],
-  [[192, 168, 0, 0], 16],
-  [[198, 18, 0, 0], 15],
-  [[198, 51, 100, 0], 24],
-  [[203, 0, 113, 0], 24],
-  [[224, 0, 0, 0], 3],
-];
-
-const toUint32 = ([a, b, c, d]: Ipv4): number => ((a << 24) | (b << 16) | (c << 8) | d) >>> 0;
-
-const isInternalIpv4 = (ip: Ipv4): boolean =>
-  INTERNAL_IPV4_RANGES.some(([base, bits]) => toUint32(ip) >>> (32 - bits) === toUint32(base) >>> (32 - bits));
-
-const embeddedIpv4 = (hi: number, lo: number): Ipv4 => [hi >> 8, hi & 0xff, lo >> 8, lo & 0xff];
-
-const isIpv4Mapped = (g: Ipv6): boolean => g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff;
-
-const isInternalIpv6 = (g: Ipv6): boolean => {
-  const zeros = (from: number, to: number): boolean => g.slice(from, to).every((x) => x === 0);
-  const [g0, g1, g2, , g4, g5, g6, g7] = g;
-  const translated = zeros(0, 4) && g4 === 0xffff && g5 === 0;
-  const nat64 = g0 === 0x64 && g1 === 0xff9b && zeros(2, 6);
-  if (isIpv4Mapped(g) || translated || nat64) return isInternalIpv4(embeddedIpv4(g6, g7));
-  if (g0 === 0x2002) return isInternalIpv4(embeddedIpv4(g1, g2));
-  if (g0 === 0x2001 && (g1 === 0 || g1 === 0xdb8)) return true;
-  return (g0 & 0xe000) !== 0x2000;
-};
-
-export const ipVerdict = (host: string): boolean | null => {
-  const v4 = parseIpv4(host);
-  if (v4) return isInternalIpv4(v4);
-  const v6 = parseIpv6(host);
-  return v6 ? isInternalIpv6(v6) : null;
-};
-
 export const resolveDoh = async (name: string, type: 'A' | 'AAAA'): Promise<string[]> => {
   const url = new URL('https://cloudflare-dns.com/dns-query');
   url.searchParams.set('name', name);
@@ -239,10 +149,14 @@ const lookupHost = (hostname: string, dns: DnsCache): Promise<HostStatus> => {
 export const isInternalHost = async (hostname: string, dns: DnsCache = new Map()): Promise<boolean> =>
   (await lookupHost(hostname, dns)) !== 'public';
 
+const hasPublicHttpShape = (url: URL): boolean => {
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+  if (url.username || url.password || url.port) return false;
+  return url.hostname.includes('.');
+};
+
 const validateTarget = async (url: URL, dns: DnsCache): Promise<void> => {
-  const shapeOk = ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password &&
-    !url.port && url.hostname.includes('.');
-  const status = shapeOk ? await lookupHost(url.hostname, dns) : 'blocked';
+  const status = hasPublicHttpShape(url) ? await lookupHost(url.hostname, dns) : 'blocked';
   if (status === 'blocked') throw new AuditError('blocked', 'Destino público HTTP inválido.');
   if (status === 'unresolved') throw new AuditError('failed', 'Não foi possível confirmar o DNS do destino.');
 };
@@ -678,6 +592,29 @@ const pageSpeedUpstreamError = async (response: Response, headers: Record<string
   return pageSpeedUnavailable(response.status >= 400 && response.status < 600 ? response.status : 502, headers);
 };
 
+interface PageSpeedQuery {
+  target: URL;
+  strategy: string;
+  cacheKey: string;
+}
+
+const fetchAndCachePageSpeed = async (
+  query: PageSpeedQuery, env: Env, headers: Record<string, string>,
+): Promise<Response> => {
+  try {
+    const response = await fetchPageSpeed(query.target, query.strategy, env);
+    if (!response.ok) return await pageSpeedUpstreamError(response, headers);
+    const { text, bytes } = await readBodyLimited(response, MAX_PAGESPEED_BYTES, PAGESPEED_TIMEOUT_MS);
+    if (bytes >= MAX_PAGESPEED_BYTES) return json({ error: 'Resposta do PageSpeed grande demais.' }, 502, headers);
+    pageSpeedCache.set(query.cacheKey, text, Date.now());
+    return pageSpeedResponse(text, headers);
+  } catch (error) {
+    return isTimeout(error)
+      ? json({ error: 'O PageSpeed demorou demais para responder.' }, 504, headers)
+      : pageSpeedUnavailable(502, headers);
+  }
+};
+
 const proxyPageSpeed = async (
   url: URL, env: Env, headers: Record<string, string>, block: string,
 ): Promise<Response> => {
@@ -692,18 +629,7 @@ const proxyPageSpeed = async (
     console.warn('pagespeed upstream cap reached', exhausted);
     return pageSpeedUnavailable(429, headers);
   }
-  try {
-    const response = await fetchPageSpeed(target, strategy, env);
-    if (!response.ok) return await pageSpeedUpstreamError(response, headers);
-    const { text, bytes } = await readBodyLimited(response, MAX_PAGESPEED_BYTES, PAGESPEED_TIMEOUT_MS);
-    if (bytes >= MAX_PAGESPEED_BYTES) return json({ error: 'Resposta do PageSpeed grande demais.' }, 502, headers);
-    pageSpeedCache.set(cacheKey, text, Date.now());
-    return pageSpeedResponse(text, headers);
-  } catch (error) {
-    return isTimeout(error)
-      ? json({ error: 'O PageSpeed demorou demais para responder.' }, 504, headers)
-      : pageSpeedUnavailable(502, headers);
-  }
+  return fetchAndCachePageSpeed({ target, strategy, cacheKey }, env, headers);
 };
 
 type RateLimitRecord = {
@@ -779,20 +705,23 @@ const evictOldestIfFull = (): void => {
   if (oldest !== undefined) rateLimitCache.delete(oldest);
 };
 
+const selectRateLimitKey = (clientKey: string, prefixKey: string, now: number): { key: string; record: RateLimitRecord | undefined } => {
+  const existing = liveRecord(clientKey, now);
+  if (existing) return { key: clientKey, record: existing };
+
+  dropExpiredRecords(now);
+  const full = rateLimitCache.size >= RATE_LIMIT_MAX_ENTRIES;
+  const prefixFull = (rateLimitCache.prefixSlots.get(prefixKey) ?? 0) >= RATE_LIMIT_PREFIX_SLOTS;
+  if (!full && !prefixFull) return { key: clientKey, record: undefined };
+
+  const prefixRecord = liveRecord(prefixKey, now);
+  if (!prefixRecord) evictOldestIfFull();
+  return { key: prefixKey, record: prefixRecord };
+};
+
 const consumeRateLimit = (bucket: RateLimitBucket, client: string, prefix: string, now: number): number | null => {
   const prefixKey = `${bucket}:${prefix}`;
-  let key = `${bucket}:${client}`;
-  let record = liveRecord(key, now);
-
-  if (!record) {
-    dropExpiredRecords(now);
-    const full = rateLimitCache.size >= RATE_LIMIT_MAX_ENTRIES;
-    if (full || (rateLimitCache.prefixSlots.get(prefixKey) ?? 0) >= RATE_LIMIT_PREFIX_SLOTS) {
-      key = prefixKey;
-      record = liveRecord(key, now);
-      if (!record) evictOldestIfFull();
-    }
-  }
+  const { key, record } = selectRateLimitKey(`${bucket}:${client}`, prefixKey, now);
 
   if (record) {
     if (record.count >= RATE_LIMITS[bucket]) return Math.ceil((record.expiresAt - now) / 1000);
@@ -901,6 +830,29 @@ const audit = async (url: URL, env: Env, headers: Record<string, string>): Promi
   }
 };
 
+const routeGet = async (
+  request: Request, url: URL, env: Env, headers: Record<string, string>,
+): Promise<Response> => {
+  const gate = admit(request, url.pathname === '/pagespeed' ? 'pagespeed' : 'audit', headers);
+  if (!gate.admitted) return gate.response;
+  const origin = request.headers.get('origin');
+  if (origin === null || !allowedOrigins(env).includes(origin)) {
+    return json({ error: 'Origem não autorizada.' }, 403, headers);
+  }
+  if (url.pathname === '/pagespeed') return proxyPageSpeed(url, env, headers, gate.prefix);
+  if (url.pathname === '/audit') return audit(url, env, headers);
+  return json({ error: 'Rota não encontrada. Use /audit?url=exemplo.com.br' }, 404, headers);
+};
+
+const routeEvents = async (
+  request: Request, env: Env, headers: Record<string, string>, trustedOrigin: boolean,
+): Promise<Response> => {
+  if (!trustedOrigin) return json({ error: 'Origem não autorizada.' }, 403, headers);
+  return request.method === 'OPTIONS'
+    ? new Response(null, { status: 204, headers })
+    : recordClick(request, env, headers);
+};
+
 const handle = async (request: Request, url: URL, env: Env): Promise<Response> => {
   if (!allowedHosts(env).includes(url.hostname)) {
     return new Response('Not Found', { status: 404, headers: { 'cache-control': 'no-store' } });
@@ -910,29 +862,12 @@ const handle = async (request: Request, url: URL, env: Env): Promise<Response> =
   const origin = request.headers.get('origin');
   const headers = corsHeaders(origin, env);
   const trustedOrigin = origin !== null && allowedOrigins(env).includes(origin);
-  const forbidden = () => json({ error: 'Origem não autorizada.' }, 403, headers);
-  const preflight = () => new Response(null, { status: 204, headers });
 
-  if (url.pathname === '/events') {
-    if (!trustedOrigin) return forbidden();
-    return request.method === 'OPTIONS' ? preflight() : recordClick(request, env, headers);
-  }
-
-  if (request.method === 'OPTIONS') return preflight();
-  if (request.method !== 'GET') return json({ error: 'Método não permitido' }, 405, headers);
-
-  const gate = admit(request, url.pathname === '/pagespeed' ? 'pagespeed' : 'audit', headers);
-  if (!gate.admitted) return gate.response;
-  if (!trustedOrigin) return forbidden();
-
-  switch (url.pathname) {
-    case '/pagespeed':
-      return proxyPageSpeed(url, env, headers, gate.prefix);
-    case '/audit':
-      return audit(url, env, headers);
-    default:
-      return json({ error: 'Rota não encontrada. Use /audit?url=exemplo.com.br' }, 404, headers);
-  }
+  if (url.pathname === '/events') return routeEvents(request, env, headers, trustedOrigin);
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  return request.method === 'GET'
+    ? routeGet(request, url, env, headers)
+    : json({ error: 'Método não permitido' }, 405, headers);
 };
 
 export default {
