@@ -6,7 +6,7 @@
         "src/main.tsx",
         "scripts/{check-comments,indexnow,prerender}.mjs"
       ],
-      "project": ["src/**/*.{ts,tsx}", "shared/**/*.ts", "scripts/**/*.mjs"]
+      "project": ["src/**/*.{ts,tsx,js,mjs}", "shared/**/*.ts", "scripts/**/*.mjs"]
     },
     "worker": {
       "project": ["*.mjs", "*.ts", "src/**/*.ts"]

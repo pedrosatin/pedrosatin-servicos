@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { findNewSmells, parseRenames } from './qltyNewSmells.mjs';
 
-const smell = (ruleId, uri, text) => ({
+const smell = (ruleId, uri, text, properties) => ({
   ruleId,
   message: { text },
   locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: 1 } } }],
+  ...(properties ? { properties } : {}),
 });
 
 const complexa = (uri, count) =>
@@ -21,12 +22,26 @@ describe('findNewSmells', () => {
   });
 
   it('acusa bloco duplicado a mais no mesmo arquivo', () => {
-    const copia = smell('qlty:similar-code', 'a.ts', 'Found 18 lines of similar code');
+    const copia = smell('qlty:similar-code', 'a.ts', 'Found 18 lines of similar code', {
+      structural_hash: 'hash-a',
+    });
     expect(findNewSmells([copia], [copia, copia])).toHaveLength(1);
   });
 
-  it('trata arquivo renomeado como o mesmo arquivo', () => {
-    const renames = parseRenames('R100\ta.ts\tb.ts\nM\tc.ts');
-    expect(findNewSmells([complexa('a.ts', 19)], [complexa('b.ts', 19)], renames)).toEqual([]);
+  it('acusa bloco duplicado novo mesmo quando substitui um antigo no mesmo arquivo', () => {
+    const antigo = smell('qlty:similar-code', 'a.ts', 'Found 18 lines of similar code', {
+      structural_hash: 'hash-old',
+    });
+    const novo = smell('qlty:similar-code', 'a.ts', 'Found 18 lines of similar code', {
+      structural_hash: 'hash-new',
+    });
+    expect(findNewSmells([antigo], [novo])).toEqual([novo]);
+  });
+
+  it('trata arquivo renomeado (inclusive com espaço no nome) como o mesmo arquivo', () => {
+    const renames = parseRenames('R100\0old name.ts\0new name.ts\0M\0c.ts\0');
+    expect(
+      findNewSmells([complexa('old%20name.ts', 19)], [complexa('new%20name.ts', 19)], renames),
+    ).toEqual([]);
   });
 });

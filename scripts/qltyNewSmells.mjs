@@ -10,12 +10,14 @@ const QLTY = process.env.QLTY_BIN ?? 'qlty';
 const run = (command, args, cwd) =>
   execFileSync(command, args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
-const uriOf = (result) => result.locations[0].physicalLocation.artifactLocation.uri;
+const uriOf = (result) =>
+  decodeURIComponent(result.locations[0].physicalLocation.artifactLocation.uri);
 
 const keyOf = (result, renames) => {
   const uri = uriOf(result);
-  const subject =
-    result.ruleId.endsWith('-code') ? '' : result.message.text.replace(/\s*\(.*?\)/g, '');
+  const subject = result.ruleId.endsWith('-code')
+    ? (result.properties?.structural_hash ?? '')
+    : result.message.text.replace(/\s*\(.*?\)/g, '');
   return [result.ruleId, renames.get(uri) ?? uri, subject].join(' | ');
 };
 
@@ -33,14 +35,22 @@ export const findNewSmells = (base, head, renames = new Map()) => {
   });
 };
 
-export const parseRenames = (nameStatus) =>
-  new Map(
-    nameStatus
-      .split('\n')
-      .filter((line) => line.startsWith('R'))
-      .map((line) => line.split('\t'))
-      .map(([, from, to]) => [to, from]),
-  );
+export const parseRenames = (nameStatusZ) => {
+  const tokens = nameStatusZ.split('\0').filter(Boolean);
+  const renames = new Map();
+  for (let i = 0; i < tokens.length; ) {
+    const status = tokens[i];
+    if (status.startsWith('R') || status.startsWith('C')) {
+      const from = tokens[i + 1];
+      const to = tokens[i + 2];
+      if (status.startsWith('R') && from && to) renames.set(to, from);
+      i += 3;
+    } else {
+      i += 2;
+    }
+  }
+  return renames;
+};
 
 const scan = (cwd) =>
   JSON.parse(run(QLTY, ['smells', '--all', '--sarif', '--quiet'], cwd)).runs[0].results;
@@ -57,11 +67,26 @@ const scanRef = (ref, root) => {
   }
 };
 
+const resolveMergeBase = (upstream, root) => {
+  try {
+    return run('git', ['merge-base', upstream, 'HEAD'], root).trim();
+  } catch (error) {
+    console.error(
+      `Não foi possível calcular o merge-base com "${upstream}". ` +
+        `Garanta que a ref existe e que o clone tem histórico suficiente (ex.: git fetch --unshallow ou fetch-depth: 0).`,
+    );
+    if (error?.stderr) console.error(String(error.stderr).trim());
+    process.exitCode = 2;
+    return null;
+  }
+};
+
 const main = () => {
   const upstream = process.argv[2] ?? 'origin/master';
   const root = run('git', ['rev-parse', '--show-toplevel']).trim();
-  const base = run('git', ['merge-base', upstream, 'HEAD'], root).trim();
-  const renames = parseRenames(run('git', ['diff', '--name-status', '-M', base], root));
+  const base = resolveMergeBase(upstream, root);
+  if (!base) return;
+  const renames = parseRenames(run('git', ['diff', '--name-status', '-M', '-z', base], root));
   const added = findNewSmells(scanRef(base, root), scan(root), renames);
 
   if (added.length === 0) {
