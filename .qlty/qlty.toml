@@ -1,0 +1,20 @@
+config_version = "0"
+
+exclude_patterns = [
+  "**/node_modules/**",
+  "**/dist/**",
+  "**/dist-ssr/**",
+  "**/.wrangler/**",
+  "**/graphify-out/**",
+  "**/coverage/**",
+  "**/.scratch/**",
+  "**/.agents/**",
+  "**/.claude/**",
+  "**/*.d.ts",
+  "**/package-lock.json",
+]
+
+test_patterns = ["**/*.test.*"]
+
+[smells]
+mode = "block"
