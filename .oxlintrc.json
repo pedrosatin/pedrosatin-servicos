@@ -79,7 +79,7 @@
         "typescript/no-misused-promises": "error",
         "typescript/no-unsafe-return": "error",
         "eslint/max-depth": ["error", 3],
-        "eslint/complexity": ["error", { "max": 20 }]
+        "eslint/complexity": ["error", { "max": 15 }]
       }
     },
     {

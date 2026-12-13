@@ -183,26 +183,26 @@ const groupTags = (html: string): Record<TagName, string[]> => {
   return groups;
 };
 
+const storeMetaAttr = (
+  dict: Map<string, string>,
+  tag: string,
+  attrName: 'name' | 'property',
+  content: string,
+): void => {
+  const raw = attr(tag, attrName);
+  if (!raw) return;
+  const key = `${attrName}:${raw.toLowerCase()}`;
+  if (!dict.has(key)) dict.set(key, content);
+};
+
 const parseMetaTags = (tags: string[]): Map<string, string> => {
   const dict = new Map<string, string>();
   for (const tag of tags) {
     const contentAttr = attr(tag, 'content');
-    if (contentAttr === null) continue;
-
-    const content = clean(contentAttr);
+    const content = contentAttr === null ? null : clean(contentAttr);
     if (content === null) continue;
-
-    const name = attr(tag, 'name');
-    if (name) {
-      const key = `name:${name.toLowerCase()}`;
-      if (!dict.has(key)) dict.set(key, content);
-    }
-
-    const property = attr(tag, 'property');
-    if (property) {
-      const key = `property:${property.toLowerCase()}`;
-      if (!dict.has(key)) dict.set(key, content);
-    }
+    storeMetaAttr(dict, tag, 'name', content);
+    storeMetaAttr(dict, tag, 'property', content);
   }
   return dict;
 };
@@ -211,35 +211,37 @@ const RAW_TEXT_OR_COMMENT_OPEN = /<(script|style)\b|<!--/gi;
 const SCRIPT_END = /<\/script\s*>/gi;
 const STYLE_END = /<\/style\s*>/gi;
 
+interface RawSkipState {
+  noGt: boolean;
+  noClose: Record<string, boolean>;
+}
+
+const advancePastRawTag = (html: string, start: number, rawName: string, state: RawSkipState): number => {
+  if (state.noGt || state.noClose[rawName]) return start + 1;
+  const gt = findFrom(html, '>', start);
+  if (gt === -1) {
+    state.noGt = true;
+    return start + 1;
+  }
+  const closing = searchFrom(html, rawName === 'script' ? SCRIPT_END : STYLE_END, gt + 1);
+  if (!closing) {
+    state.noClose[rawName] = true;
+    return start + 1;
+  }
+  return closing.index + closing[0].length;
+};
+
 const stripComments = (html: string): string => {
   const parts: string[] = [];
   let last = 0;
-  let noGt = false;
-  const noClose: Record<string, boolean> = {};
+  const state: RawSkipState = { noGt: false, noClose: {} };
   let match = searchFrom(html, RAW_TEXT_OR_COMMENT_OPEN, 0);
 
   while (match) {
     const start = match.index;
     const rawName = match[1]?.toLowerCase();
-
     if (rawName) {
-      if (noGt || noClose[rawName]) {
-        match = searchFrom(html, RAW_TEXT_OR_COMMENT_OPEN, start + 1);
-        continue;
-      }
-      const gt = findFrom(html, '>', start);
-      if (gt === -1) {
-        noGt = true;
-        match = searchFrom(html, RAW_TEXT_OR_COMMENT_OPEN, start + 1);
-        continue;
-      }
-      const closing = searchFrom(html, rawName === 'script' ? SCRIPT_END : STYLE_END, gt + 1);
-      if (!closing) {
-        noClose[rawName] = true;
-        match = searchFrom(html, RAW_TEXT_OR_COMMENT_OPEN, start + 1);
-        continue;
-      }
-      match = searchFrom(html, RAW_TEXT_OR_COMMENT_OPEN, closing.index + closing[0].length);
+      match = searchFrom(html, RAW_TEXT_OR_COMMENT_OPEN, advancePastRawTag(html, start, rawName, state));
       continue;
     }
 
@@ -419,19 +421,20 @@ interface LinkInfo {
   hreflang: string[];
 }
 
+const applyLinkTag = (info: LinkInfo, tag: string): void => {
+  const rel = (attr(tag, 'rel') ?? '').toLowerCase();
+  if (rel === 'canonical' && info.canonical === null) info.canonical = clean(attr(tag, 'href'));
+  if (rel.includes('icon')) info.favicon = true;
+  if (rel.includes('stylesheet')) info.stylesheets++;
+  if (rel === 'alternate') {
+    const hlang = attr(tag, 'hreflang');
+    if (hlang !== null) info.hreflang.push(hlang);
+  }
+};
+
 const readLinks = (linkTags: string[]): LinkInfo => {
   const info: LinkInfo = { canonical: null, favicon: false, stylesheets: 0, hreflang: [] };
-
-  for (const tag of linkTags) {
-    const rel = (attr(tag, 'rel') ?? '').toLowerCase();
-    if (rel === 'canonical' && info.canonical === null) info.canonical = clean(attr(tag, 'href'));
-    if (rel.includes('icon')) info.favicon = true;
-    if (rel.includes('stylesheet')) info.stylesheets++;
-    if (rel === 'alternate') {
-      const hlang = attr(tag, 'hreflang');
-      if (hlang !== null) info.hreflang.push(hlang);
-    }
-  }
+  for (const tag of linkTags) applyLinkTag(info, tag);
   return info;
 };
 
