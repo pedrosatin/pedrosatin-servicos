@@ -604,6 +604,52 @@ describe('sources', () => {
       expect(chamadas).toBe(2);
       cryptoSpy.mockRestore();
     });
+
+    it('rejeita quando PSI devolve erro fora do formato { message, code }', async () => {
+      vi.useFakeTimers();
+      const fakeFetch: typeof fetch = async () =>
+        respostaJson({ error: 'boom', lighthouseResult: { categories: {} } }, 200);
+
+      const promise = fetchPageSpeed('example.com', 'mobile', depsDeTeste(fakeFetch));
+      const [err] = await Promise.all([
+        promise.catch((error: unknown) => error),
+        vi.runAllTimersAsync(),
+      ]);
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toMatch(/velocidade do Google/);
+    });
+
+    it('mantém origem false quando loadingExperience traz métricas sem percentile numérico', async () => {
+      const fakeFetch: typeof fetch = async () =>
+        respostaJson({
+          lighthouseResult: { categories: {} },
+          loadingExperience: { metrics: { LARGEST_CONTENTFUL_PAINT_MS: {} } },
+          originLoadingExperience: { metrics: { LARGEST_CONTENTFUL_PAINT_MS: { percentile: 2200 } } },
+        });
+
+      const report = await fetchPageSpeed('example.com', 'mobile', depsDeTeste(fakeFetch));
+
+      expect(report.field.origin).toBe(false);
+      expect(report.field.lcp.p75).toBeNull();
+    });
+  });
+
+  describe('respostas malformadas em DNS e RDAP', () => {
+    it('rejeita fetchDns quando o corpo DoH é null', async () => {
+      const fakeFetch: typeof fetch = async () => respostaJson(null);
+
+      await expect(fetchDns('example.com', depsDeTeste(fakeFetch))).rejects.toThrow(
+        'Resposta DNS inválida.',
+      );
+    });
+
+    it('devolve found: false quando RDAP retorna null, events não-array ou entidade null', async () => {
+      for (const body of [null, { events: {} }, { entities: [null] }]) {
+        const fakeFetch: typeof fetch = async () => respostaJson(body);
+        const reg = await fetchRegistration('example.com', depsDeTeste(fakeFetch));
+        expect(reg.found).toBe(false);
+      }
+    });
   });
 
   describe('defaultSourcesDeps (wrapper do fetch global)', () => {

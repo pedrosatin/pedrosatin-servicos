@@ -1,7 +1,16 @@
 
 import { AUDIT_ENDPOINT } from './config';
 import { getApexDomain } from './dominio';
-import type { AuditResponse } from '../../shared/report-types';
+import { parsePsiResponse, type PsiLoadingExperience, type PsiResponse } from './psiGuard';
+import {
+  parseAuditReport,
+  parseDmarcPolicy,
+  parseDohAnswers,
+  parseRdapDomain,
+  vcardName,
+  type DohAnswer,
+  type RdapEvent,
+} from './sourceGuards';
 import type {
   ContentReport,
   DnsReport,
@@ -19,22 +28,10 @@ export interface SourcesDeps {
 const DOH_ENDPOINT = 'https://dns.google/resolve';
 
 export const defaultSourcesDeps: SourcesDeps = {
-  fetch: ((...args: Parameters<typeof fetch>) => globalThis.fetch(...args)) as typeof fetch,
+  fetch: (...args) => globalThis.fetch(...args),
   auditEndpoint: AUDIT_ENDPOINT,
   dohEndpoint: DOH_ENDPOINT,
 };
-
-interface DohAnswer {
-  name: string;
-  type: number;
-  TTL: number;
-  data: string;
-}
-
-interface DohResponse {
-  Status: number;
-  Answer?: DohAnswer[];
-}
 
 const resolveRecord = async (
   domain: string,
@@ -46,8 +43,7 @@ const resolveRecord = async (
     { headers: { accept: 'application/dns-json' } },
   );
   if (!response.ok) throw new Error(`Falha na consulta DNS (${type}).`);
-  const data = (await response.json()) as DohResponse;
-  return data.Answer ?? [];
+  return parseDohAnswers(await response.json());
 };
 
 const stripQuotes = (value: string): string => value.replace(/^"|"$/g, '').replace(/"\s+"/g, '');
@@ -146,38 +142,12 @@ export const fetchEmailAuth = async (
     mxProvider: identifyProvider(activeDns.mx),
     spf: startingWith(activeDns.txt, 'v=spf1'),
     dmarc,
-    dmarcPolicy: (policy || null) as EmailAuthReport['dmarcPolicy'],
+    dmarcPolicy: parseDmarcPolicy(policy),
   };
 };
 
-interface RdapEvent {
-  eventAction: string;
-  eventDate: string;
-}
-
-interface RdapEntity {
-  roles?: string[];
-  vcardArray?: unknown[];
-  handle?: string;
-}
-
-interface RdapDomain {
-  events?: RdapEvent[];
-  entities?: RdapEntity[];
-  secureDNS?: { delegationSigned?: boolean };
-}
-
 const eventDate = (events: RdapEvent[] | undefined, action: string): string | null =>
   events?.find((e) => e.eventAction.toLowerCase() === action)?.eventDate ?? null;
-
-const vcardName = (entity: RdapEntity | undefined): string | null => {
-  const array = entity?.vcardArray;
-  if (!Array.isArray(array) || array.length < 2) return null;
-  const fields = array[1];
-  if (!Array.isArray(fields)) return null;
-  const match = fields.find((field) => Array.isArray(field) && field[0] === 'fn' && typeof field[3] === 'string');
-  return match ? (match[3] as string) : null;
-};
 
 export const fetchRegistration = async (
   inputDomain: string,
@@ -203,7 +173,7 @@ export const fetchRegistration = async (
     });
     if (!response.ok) return notFound;
 
-    const data = (await response.json()) as RdapDomain;
+    const data = parseRdapDomain(await response.json());
     const expiresAt = eventDate(data.events, 'expiration');
     const registrar = data.entities?.find((e) => e.roles?.includes('registrar'));
 
@@ -240,37 +210,8 @@ export const fetchContent = async (
     }
     throw new Error(`O servidor de análise falhou (status ${res.status}).`);
   }
-  const report = (await res.json()) as AuditResponse;
-  if (report.error !== undefined) throw new Error(report.error);
-  return report;
+  return parseAuditReport(await res.json());
 };
-
-interface PsiAudit {
-  numericValue?: number;
-  details?: { data?: string };
-}
-
-interface PsiMetric {
-  percentile?: number;
-}
-
-interface PsiLoadingExperience {
-  metrics?: Record<string, PsiMetric>;
-}
-
-interface PsiResponse {
-  error?: { message: string; code: number };
-  code?: string;
-  lighthouseResult?: {
-    categories?: Record<string, { score?: number | null }>;
-    audits?: Record<string, PsiAudit>;
-    fullPageScreenshot?: {
-      screenshot?: { data?: string };
-    };
-  };
-  loadingExperience?: PsiLoadingExperience;
-  originLoadingExperience?: PsiLoadingExperience;
-}
 
 const toScore = (value: number | null | undefined): number | null =>
   typeof value === 'number' ? Math.round(value * 100) : null;
@@ -306,7 +247,7 @@ const tentarPageSpeed = async (url: string, deps: SourcesDeps): Promise<Tentativ
   const timeout = setTimeout(() => controller.abort(), PAGESPEED_TIMEOUT_MS);
   try {
     const response = await deps.fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timeout));
-    const data = (await response.json()) as PsiResponse;
+    const data = parsePsiResponse(await response.json());
     if (!data.error && response.ok && data.lighthouseResult) return { kind: 'ok', data };
     if (response.status === 429 && data.code === 'rate_limited') {
       return { kind: 'desistir', erro: new Error(MENSAGEM_LIMITE_DO_WORKER) };
