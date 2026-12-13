@@ -13,7 +13,7 @@ export const buildFindings = (result: Measurements): Finding[] =>
     ...buildContentFindings(result),
     ...buildPerformanceFindings(result),
     ...buildDomainFindings(result),
-  ].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+  ].toSorted((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
 
 const labelFor = (value: number): string => {
   if (value >= 85) return 'Bem resolvido';
