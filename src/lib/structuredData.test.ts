@@ -18,15 +18,32 @@ vi.mock('./config', async (importOriginal) => {
   };
 });
 
+interface JsonLdOffer {
+  priceSpecification: { minPrice: number; priceCurrency: string };
+  price?: unknown;
+}
+
+interface JsonLdNode {
+  '@type': string;
+  description?: string;
+  hasOfferCatalog?: { itemListElement: JsonLdOffer[] };
+}
+
+interface JsonLdDocument {
+  '@context': string;
+  '@graph': JsonLdNode[];
+}
+
+const parseStructuredData = (): JsonLdDocument => JSON.parse(buildStructuredData()) as JsonLdDocument;
+
 describe('buildStructuredData', () => {
   it('should generate valid JSON-LD structure with all required nodes', () => {
-    const rawData = buildStructuredData();
-    const data = JSON.parse(rawData);
+    const data = parseStructuredData();
 
     expect(data['@context']).toBe('https://schema.org');
     expect(data['@graph']).toBeInstanceOf(Array);
 
-    const types = data['@graph'].map((node: { '@type': string }) => node['@type']);
+    const types = data['@graph'].map((node) => node['@type']);
 
     expect(types).toContain('WebSite');
     expect(types).toContain('Person');
@@ -37,21 +54,21 @@ describe('buildStructuredData', () => {
   });
 
   it.each(['ProfessionalService', 'WebPage'])('inclui a oferta para negócios sem site ou com site antigo em %s', (tipo) => {
-    const data = JSON.parse(buildStructuredData());
-    const node = data['@graph'].find((item: { '@type': string }) => item['@type'] === tipo);
+    const data = parseStructuredData();
+    const node = data['@graph'].find((item) => item['@type'] === tipo);
 
-    expect(node.description).toContain('projetos criados com IA (Cursor, Lovable, v0, Bolt)');
-    expect(node.description).toContain(
+    expect(node?.description).toContain('projetos criados com IA (Cursor, Lovable, v0, Bolt)');
+    expect(node?.description).toContain(
       'Também crio sites para clínicas, lojas e escritórios sem site ou com site antigo para refazer ou corrigir.',
     );
   });
 
   it('declara o valor inicial de cada oferta como preço mínimo em reais', () => {
-    const data = JSON.parse(buildStructuredData());
-    const negocio = data['@graph'].find((item: { '@type': string }) => item['@type'] === 'ProfessionalService');
-    const ofertas = negocio.hasOfferCatalog.itemListElement;
+    const data = parseStructuredData();
+    const negocio = data['@graph'].find((item) => item['@type'] === 'ProfessionalService');
+    const ofertas = negocio?.hasOfferCatalog?.itemListElement ?? [];
 
-    expect(ofertas.map((oferta: { priceSpecification: { minPrice: number } }) => oferta.priceSpecification.minPrice))
+    expect(ofertas.map((oferta) => oferta.priceSpecification.minPrice))
       .toEqual([450, 600, 1500, 1500, 900, 900]);
     for (const oferta of ofertas) {
       expect(oferta.priceSpecification.priceCurrency).toBe('BRL');

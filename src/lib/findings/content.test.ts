@@ -432,13 +432,9 @@ describe('buildContentFindings', () => {
 
     const findings = buildContentFindings(result);
 
-    expect(findings).toContainEqual(
-      expect.objectContaining({
-        id: 'html-pesado',
-        severity: 'warning',
-        evidence: expect.stringContaining('586 KB'),
-      })
-    );
+    const finding = findings.find((f) => f.id === 'html-pesado');
+    expect(finding?.severity).toBe('warning');
+    expect(finding?.evidence).toContain('586 KB');
   });
   it('says the HTML is larger than the read ceiling when the Worker truncated it', () => {
     const result = {
@@ -450,8 +446,7 @@ describe('buildContentFindings', () => {
 
     const findings = buildContentFindings(result);
 
-    expect(findings).toContainEqual(
-      expect.objectContaining({ id: 'html-pesado', evidence: expect.stringContaining('mais de 2.9 MB') })
-    );
+    const finding = findings.find((f) => f.id === 'html-pesado');
+    expect(finding?.evidence).toContain('mais de 2.9 MB');
   });
 });

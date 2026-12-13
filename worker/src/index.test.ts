@@ -396,14 +396,14 @@ describe('audit handler', () => {
   it('answers an invalid domain with no-store', async () => {
     const response = await worker.fetch(auditRequest('203.0.113.62', 'url=localhost'), {});
     expect(response.status).toBe(200);
-    expect(((await response.clone().json()) as { error?: string }).error).toBeTruthy();
+    expect((await response.clone().json<{ error?: string }>()).error).toBeTruthy();
     expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
   it('keeps the cache of a successful audit', async () => {
     installFetch(() => new Response('<title>ok</title>', { headers: { 'content-type': 'text/html' } }));
     const response = await worker.fetch(auditRequest('203.0.113.61'), {});
-    expect(((await response.clone().json()) as { ok?: boolean }).ok).not.toBe(false);
+    expect((await response.clone().json<{ ok?: boolean }>()).ok).not.toBe(false);
     expect(response.headers.get('cache-control')).toBe('public, max-age=120');
   });
 
@@ -444,10 +444,10 @@ describe('audit handler', () => {
       if (url.startsWith('http://')) return new Response(null, { status: 301, headers: { location: 'https://example.com/' } });
       return new Response('<html><title>ok</title></html>', { headers: { 'content-type': 'text/html' } });
     });
-    const body = await (await worker.fetch(auditRequest(), {})).json() as { ok: boolean; sitemap: { found: boolean } };
+    const body = await (await worker.fetch(auditRequest(), {})).json<{ ok: boolean; sitemap: { found: boolean } }>();
     expect(body.ok).toBe(true);
     expect(body.sitemap.found).toBe(true);
-    expect(dohCalls(mock).sort()).toEqual([
+    expect(dohCalls(mock).toSorted()).toEqual([
       'example.com/A', 'example.com/AAAA', 'www.example.com/A', 'www.example.com/AAAA',
     ]);
   });
@@ -475,7 +475,7 @@ describe('audit cache', () => {
       headers: { origin, 'cf-connecting-ip': ip },
     });
   const readReport = async (response: Response) =>
-    (await response.json()) as { ok: boolean; error?: string; input: string; checkedAt: string };
+    response.json<{ ok: boolean; error?: string; input: string; checkedAt: string }>();
 
   it('keeps the TTL within the public max-age of the response', () => {
     expect(AUDIT_CACHE_TTL_MS).toBeGreaterThan(0);
@@ -1213,7 +1213,7 @@ describe('contagens agregadas', () => {
     expect(writeDataPoint).not.toHaveBeenCalled();
     installFetch(() => new Response('<html>OK</html>'));
     const response = await worker.fetch(auditRequest(), { ANALYTICS: { writeDataPoint } });
-    expect((await response.json() as { ok: boolean }).ok).toBe(true);
+    expect((await response.json<{ ok: boolean }>()).ok).toBe(true);
     expect(writeDataPoint).toHaveBeenCalledTimes(2);
   });
 });

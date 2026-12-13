@@ -6,7 +6,7 @@ import { SECOES_DO_MENU } from '../secoesDoMenu';
 import { ID_MENU_MOVEL, SiteHeader } from './SiteHeader';
 
 const obterBotaoMenu = (): HTMLButtonElement =>
-  screen.getByRole('button', { name: 'Menu' }) as HTMLButtonElement;
+  screen.getByRole<HTMLButtonElement>('button', { name: 'Menu' });
 
 const obterPainelMovel = (container: HTMLElement): HTMLElement => {
   const painel = container.querySelector<HTMLElement>(`#${ID_MENU_MOVEL}`);

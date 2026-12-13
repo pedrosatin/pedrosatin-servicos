@@ -245,6 +245,7 @@ describe('LandingPage', () => {
     const { container } = render(<LandingPage />);
 
     const esperado = secoesVisiveis({ temComparacao: false, temAchados: false });
+    expect(esperado).toHaveLength(9);
     verificarRotulosEmSequencia(container, esperado, false);
   });
 
