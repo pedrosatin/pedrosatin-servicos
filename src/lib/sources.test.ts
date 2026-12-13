@@ -517,12 +517,12 @@ describe('sources', () => {
         });
 
       const fetchPromise = fetchPageSpeed('example.com', 'mobile', depsDeTeste(fakeFetch));
-      const assertion = expect(fetchPromise).rejects.toThrow(
-        'O Google demorou demais para responder a medição de velocidade.',
-      );
-
-      await vi.runAllTimersAsync();
-      await assertion;
+      await Promise.all([
+        expect(fetchPromise).rejects.toThrow(
+          'O Google demorou demais para responder a medição de velocidade.',
+        ),
+        vi.runAllTimersAsync(),
+      ]);
     });
 
     it('para no 429 rate_limited do Worker sem retentar', async () => {
@@ -661,10 +661,10 @@ describe('sources', () => {
 
     it('usa globalThis.fetch e AUDIT_ENDPOINT quando deps são omitidas', async () => {
       const urls: string[] = [];
-      globalThis.fetch = (async (input) => {
+      globalThis.fetch = async (input) => {
         urls.push(String(input));
         return respostaJson({ ok: true, status: 200, findings: [] });
-      }) as typeof fetch;
+      };
 
       const result = await fetchContent('example.com');
 

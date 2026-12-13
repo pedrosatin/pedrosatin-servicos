@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, describe, test, vi } from 'vitest';
 import { ServicesSection } from './ServicesSection';
 import { NEEDS, NEED_OPTIONS, NOTA_DOS_PRECOS, SERVICES } from '../../lib/services';

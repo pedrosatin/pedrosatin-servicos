@@ -159,9 +159,7 @@ describe('dominio', () => {
       (site) => {
         const decisao = decidirSiteParam(site);
         expect(decisao.tipo).toBe('invalido');
-        if (decisao.tipo === 'invalido') {
-          expect(decisao.entrada.length).toBeGreaterThan(0);
-        }
+        expect(decisao).toMatchObject({ tipo: 'invalido', entrada: site });
       },
     );
 
@@ -173,10 +171,8 @@ describe('dominio', () => {
     ])('bloqueia rede social %s', (site) => {
       const decisao = decidirSiteParam(site);
       expect(decisao.tipo).toBe('rede-social');
-      if (decisao.tipo === 'rede-social') {
-        expect(decisao.aviso).toMatch(/^Esse endereço é de um perfil/);
-        expect(decisao.entrada).toBe(site);
-      }
+      expect(decisao).toMatchObject({ tipo: 'rede-social', entrada: site });
+      expect('aviso' in decisao ? decisao.aviso : '').toMatch(/^Esse endereço é de um perfil/);
     });
   });
 });

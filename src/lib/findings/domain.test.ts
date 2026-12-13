@@ -44,12 +44,9 @@ describe('buildDomainFindings', () => {
       } as unknown as AuditResult;
 
       const findingsRegistroBr = buildDomainFindings(resultRegistroBr);
-      expect(findingsRegistroBr).toContainEqual(expect.objectContaining({
-        id: 'dominio-vencendo',
-        area: 'dominio',
-        severity: 'critical',
-        evidence: expect.stringContaining('segundo o Registro.br')
-      }));
+      const findingBr = findingsRegistroBr.find((f) => f.id === 'dominio-vencendo');
+      expect(findingBr).toMatchObject({ id: 'dominio-vencendo', area: 'dominio', severity: 'critical' });
+      expect(findingBr?.evidence).toContain('segundo o Registro.br');
 
 
       const resultRdap = {
@@ -62,12 +59,9 @@ describe('buildDomainFindings', () => {
       } as unknown as AuditResult;
 
       const findingsRdap = buildDomainFindings(resultRdap);
-      expect(findingsRdap).toContainEqual(expect.objectContaining({
-        id: 'dominio-vencendo',
-        area: 'dominio',
-        severity: 'critical',
-        evidence: expect.stringContaining('segundo a consulta RDAP oficial')
-      }));
+      const findingRdap = findingsRdap.find((f) => f.id === 'dominio-vencendo');
+      expect(findingRdap).toMatchObject({ id: 'dominio-vencendo', area: 'dominio', severity: 'critical' });
+      expect(findingRdap?.evidence).toContain('segundo a consulta RDAP oficial');
     });
 
     it('pushes dominio-renovacao-proxima when 45 <= daysToExpire < 120', () => {
@@ -102,12 +96,9 @@ describe('buildDomainFindings', () => {
 
       const findings = buildDomainFindings(result);
 
-      expect(findings).toContainEqual(expect.objectContaining({
-        id: 'dominio-ok',
-        area: 'dominio',
-        severity: 'good',
-        evidence: expect.stringMatching(/Válido até 01\/06\/2023 \(150 dias\), registrado em 01\/06\/2022\./),
-      }));
+      const finding = findings.find((f) => f.id === 'dominio-ok');
+      expect(finding).toMatchObject({ id: 'dominio-ok', area: 'dominio', severity: 'good' });
+      expect(finding?.evidence).toMatch(/Válido até 01\/06\/2023 \(150 dias\), registrado em 01\/06\/2022\./);
     });
 
     it('pushes sem-dnssec when no dnssec and source is registro.br', () => {
@@ -195,12 +186,9 @@ describe('buildDomainFindings', () => {
 
       const findings = buildDomainFindings(result);
 
-      expect(findings).toContainEqual(expect.objectContaining({
-        id: 'sem-dmarc',
-        area: 'seguranca',
-        severity: 'warning',
-        evidence: expect.stringContaining('_dmarc.example.com.')
-      }));
+      const finding = findings.find((f) => f.id === 'sem-dmarc');
+      expect(finding).toMatchObject({ id: 'sem-dmarc', area: 'seguranca', severity: 'warning' });
+      expect(finding?.evidence).toContain('_dmarc.example.com.');
     });
 
     it('pushes dmarc-permissivo when dmarcPolicy is none', () => {
