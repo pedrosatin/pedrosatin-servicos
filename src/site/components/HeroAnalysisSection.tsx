@@ -62,7 +62,7 @@ interface HeroAnalysisSectionProps {
   domain: string;
   input: string;
   onInputChange: (value: string) => void;
-  onSubmit: (event: React.FormEvent) => void;
+  onSubmit: (event: React.SubmitEvent<HTMLFormElement>) => void;
   onAnalyze: (domain: string) => void;
   inputRef: React.RefObject<HTMLInputElement | null>;
   logRef: React.RefObject<HTMLDivElement | null>;

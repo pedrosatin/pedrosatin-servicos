@@ -88,7 +88,7 @@ const terminar = async (): Promise<void> => {
   });
 };
 
-const evento = { preventDefault: vi.fn() } as unknown as React.FormEvent;
+const evento = { preventDefault: vi.fn() } as unknown as React.SubmitEvent<HTMLFormElement>;
 
 describe('useAnaliseDaLanding', () => {
   beforeEach(() => {
