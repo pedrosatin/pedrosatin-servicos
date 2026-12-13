@@ -60,6 +60,55 @@ const describeDns = ({ resolves, a, mx, hosting }: DnsReport): string => {
   return `${registros}${hosting ? ` · ${hosting}` : ''}${mx.length ? ` · ${mx.length} MX` : ' · sem MX'}`;
 };
 
+const describeRegistration = ({
+  found,
+  registrar,
+  expiresAt,
+}: Awaited<ReturnType<typeof fetchRegistration>>): string => {
+  if (!found) return 'Domínio não consta como registrado.';
+  const expiry = expiresAt ? ` · vence em ${new Date(expiresAt).toLocaleDateString('pt-BR')}` : '';
+  return `${registrar ?? 'registrador não informado'}${expiry}`;
+};
+
+const describeEmailAuth = ({
+  hasMx,
+  spf,
+  dmarc,
+  dmarcPolicy,
+}: Awaited<ReturnType<typeof fetchEmailAuth>>): string => {
+  if (!hasMx) return 'O domínio não recebe e-mails.';
+  const spfLabel = spf ? 'presente' : 'ausente';
+  const dmarcLabel = dmarc ? `p=${dmarcPolicy ?? '?'}` : 'ausente';
+  return `SPF ${spfLabel} · DMARC ${dmarcLabel}`;
+};
+
+const describeContent = ({
+  status,
+  html,
+}: Awaited<ReturnType<typeof fetchContent>>): string => {
+  const platform = html?.platform ? ` · ${html.platform}` : '';
+  return `HTTP ${status}${platform} · ${html?.wordCount ?? 0} palavras no HTML`;
+};
+
+const describePageSpeed = ({
+  scores,
+  field,
+}: Awaited<ReturnType<typeof fetchPageSpeed>>): string => {
+  const fieldNote = field.available ? ' · com dados de usuários reais' : ' · sem amostra de campo';
+  return `desempenho ${scores.performance ?? '—'}/100 · SEO ${scores.seo ?? '—'}/100${fieldNote}`;
+};
+
+const listMissingSources = (
+  dns: DnsReport | null,
+  contentError: string | null,
+  pagespeedError: string | null,
+): string[] =>
+  [
+    !dns && 'resolução de DNS',
+    contentError && 'leitura do HTML, robots.txt e sitemap',
+    pagespeedError && 'medição do Google (PageSpeed)',
+  ].filter((item): item is string => Boolean(item));
+
 export const runAudit = async (
   rawInput: string,
   { onStep }: AuditOptions = {},
@@ -73,48 +122,19 @@ export const runAudit = async (
   const dns = (await runStep(steps.dns, () => fetchDns(domain), describeDns, onStep)).value;
 
   const [registration, email, content] = await Promise.all([
-    runStep(
-      steps.registro,
-      () => fetchRegistration(domain),
-      ({ found, registrar, expiresAt }) =>
-        found
-          ? `${registrar ?? 'registrador não informado'}${expiresAt ? ` · vence em ${new Date(expiresAt).toLocaleDateString('pt-BR')}` : ''}`
-          : 'Domínio não consta como registrado.',
-      onStep,
-    ),
-    dns &&
-      runStep(
-        steps.email,
-        () => fetchEmailAuth(domain, dns),
-        ({ hasMx, spf, dmarc, dmarcPolicy }) =>
-          hasMx
-            ? `SPF ${spf ? 'presente' : 'ausente'} · DMARC ${dmarc ? `p=${dmarcPolicy ?? '?'}` : 'ausente'}`
-            : 'O domínio não recebe e-mails.',
-        onStep,
-      ),
-    runStep(
-      steps.conteudo,
-      () => fetchContent(domain),
-      ({ status, html }) =>
-        `HTTP ${status}${html?.platform ? ` · ${html.platform}` : ''} · ${html?.wordCount ?? 0} palavras no HTML`,
-      onStep,
-    ),
+    runStep(steps.registro, () => fetchRegistration(domain), describeRegistration, onStep),
+    dns && runStep(steps.email, () => fetchEmailAuth(domain, dns), describeEmailAuth, onStep),
+    runStep(steps.conteudo, () => fetchContent(domain), describeContent, onStep),
   ]);
 
   const pagespeed = await runStep(
     steps.pagespeed,
     () => fetchPageSpeed(domain, 'mobile'),
-    ({ scores, field }) =>
-      `desempenho ${scores.performance ?? '—'}/100 · SEO ${scores.seo ?? '—'}/100${field.available ? ' · com dados de usuários reais' : ' · sem amostra de campo'}`,
+    describePageSpeed,
     onStep,
   );
 
-  const missing = [
-    !dns && 'resolução de DNS',
-    content.error && 'leitura do HTML, robots.txt e sitemap',
-    pagespeed.error && 'medição do Google (PageSpeed)',
-  ].filter((item): item is string => Boolean(item));
-
+  const missing = listMissingSources(dns, content.error, pagespeed.error);
   const measured = {
     domain,
     dns,

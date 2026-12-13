@@ -1,37 +1,44 @@
-import type { Measurements, Finding, PageSpeedReport } from '../types';
+import type { Measurements, Finding, PageSpeedReport, Severity } from '../types';
 import { formatMs, formatBytes } from '../format';
 import { isFinding } from './isFinding';
 
+const NO_FIELD_DATA_FINDING: Finding = {
+  id: 'sem-dados-campo',
+  area: 'desempenho',
+  severity: 'info',
+  title: 'Sem histórico de usuários reais no Google',
+  evidence: 'O relatório CrUX não tem amostra suficiente para este domínio.',
+  action:
+    'Acontece com sites de baixo tráfego. Indica também que o site recebe poucas visitas vindas da busca.',
+};
+
+const lcpSeverity = (p75: number): Severity => {
+  if (p75 > 4000) return 'critical';
+  return p75 > 2500 ? 'warning' : 'good';
+};
+
+const fieldLcpFinding = (p75: number, origin: boolean): Finding => {
+  const severity = lcpSeverity(p75);
+  const good = severity === 'good';
+  const scope = origin ? ' (dados de todo o domínio)' : '';
+  return {
+    id: 'lcp-campo',
+    area: 'desempenho',
+    severity,
+    title: good
+      ? 'Tempo de carregamento aprovado pelo Google'
+      : 'Visitantes reais esperam demais pelo conteúdo principal',
+    evidence: `${formatMs(p75)} no percentil 75 de usuários reais do Chrome${scope}. O limite do Google é ${formatMs(2500)}.`,
+    action: good
+      ? 'Nada a fazer neste ponto.'
+      : 'Esta é a métrica que o Google usa como critério de classificação, medida em quem realmente acessa o site — não em simulação.',
+  };
+};
+
 const checkFieldLcp = (pagespeed: PageSpeedReport): Finding | null => {
   const { field } = pagespeed;
-
-  if (field.available && field.lcp.p75 !== null) {
-    const severity = field.lcp.p75 > 4000 ? 'critical' : field.lcp.p75 > 2500 ? 'warning' : 'good';
-    return {
-      id: 'lcp-campo',
-      area: 'desempenho',
-      severity,
-      title:
-        severity === 'good'
-          ? 'Tempo de carregamento aprovado pelo Google'
-          : 'Visitantes reais esperam demais pelo conteúdo principal',
-      evidence: `${formatMs(field.lcp.p75)} no percentil 75 de usuários reais do Chrome${field.origin ? ' (dados de todo o domínio)' : ''}. O limite do Google é ${formatMs(2500)}.`,
-      action:
-        severity === 'good'
-          ? 'Nada a fazer neste ponto.'
-          : 'Esta é a métrica que o Google usa como critério de classificação, medida em quem realmente acessa o site — não em simulação.',
-    };
-  }
-  if (field.available) return null;
-  return {
-    id: 'sem-dados-campo',
-    area: 'desempenho',
-    severity: 'info',
-    title: 'Sem histórico de usuários reais no Google',
-    evidence: 'O relatório CrUX não tem amostra suficiente para este domínio.',
-    action:
-      'Acontece com sites de baixo tráfego. Indica também que o site recebe poucas visitas vindas da busca.',
-  };
+  if (!field.available) return NO_FIELD_DATA_FINDING;
+  return field.lcp.p75 === null ? null : fieldLcpFinding(field.lcp.p75, field.origin);
 };
 
 const checkFieldCls = (pagespeed: PageSpeedReport): Finding | null => {
