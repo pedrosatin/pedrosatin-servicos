@@ -1,5 +1,7 @@
 {
   "$schema": "./node_modules/knip/schema.json",
+  "includeEntryExports": true,
+  "treatConfigHintsAsErrors": true,
   "workspaces": {
     ".": {
       "entry": [

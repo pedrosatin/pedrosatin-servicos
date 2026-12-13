@@ -11,7 +11,7 @@
     "build": "tsc -b && npm run build:ci",
     "build:ci": "vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs",
     "lint": "oxlint",
-    "lint:ci": "oxlint --max-warnings=72",
+    "lint:ci": "node scripts/oxlintNewDiagnostics.mjs",
     "lint:dead-code": "knip",
     "lint:smells": "node scripts/qltyNewSmells.mjs",
     "typecheck": "tsc -b && tsc -p worker/tsconfig.json --noEmit",

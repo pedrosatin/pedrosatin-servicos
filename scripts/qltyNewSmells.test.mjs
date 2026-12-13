@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findNewSmells, parseRenames } from './qltyNewSmells.mjs';
+import { parseRenames } from './gitBase.mjs';
+import { findNewSmells } from './qltyNewSmells.mjs';
 
 const smell = (ruleId, uri, text, properties) => ({
   ruleId,
