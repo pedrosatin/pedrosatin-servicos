@@ -10,6 +10,89 @@ import { useMenuMovel } from '../useMenuMovel';
 
 export const ID_MENU_MOVEL = 'menu-movel';
 
+const StatusBar: React.FC<{ phase: AuditPhase }> = ({ phase }) => (
+  <div className="lp-statusbar">
+    <div className="lp-wrap lp-statusbar-inner">
+      <span className="lp-statusbar-item">
+        <span
+          className={phase === 'running' ? 'lp-pulse is-running' : 'lp-pulse'}
+          aria-hidden="true"
+        />
+        análise de site grátis
+      </span>
+      <span className="lp-statusbar-sep">/</span>
+      <span className="lp-statusbar-item">atendimento remoto, sob demanda</span>
+      <span className="lp-statusbar-sep">/</span>
+      <span className="lp-statusbar-item">projetos com IA e aplicações web</span>
+    </div>
+  </div>
+);
+
+interface MobileMenuPanelProps {
+  aberto: boolean;
+  whatsappUrl: string;
+  result: AuditResult | null;
+  onClose: () => void;
+}
+
+const MobileMenuPanel: React.FC<MobileMenuPanelProps> = ({
+  aberto,
+  whatsappUrl,
+  result,
+  onClose,
+}) => (
+  <div id={ID_MENU_MOVEL} className="lp-mobile-panel" hidden={!aberto}>
+    <div className="lp-wrap lp-mobile-panel-inner">
+      <nav aria-label="Seções da página">
+        <ul className="lp-mobile-nav-list">
+          {SECOES_DO_MENU.map((secao, indice) => (
+            <li key={secao.id}>
+              <a
+                href={`#${secao.id}`}
+                className={`lp-mobile-nav-link ${secao.destaque ? 'is-featured' : ''}`}
+                onClick={onClose}
+              >
+                <span className="lp-mobile-nav-index" aria-hidden="true">
+                  {String(indice + 1).padStart(2, '0')}
+                </span>
+                <span className="lp-mobile-nav-label">{secao.label}</span>
+                {secao.destaque && (
+                  <span className="lp-mobile-nav-dica" aria-hidden="true">
+                    ir para o formulário
+                  </span>
+                )}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="lp-mobile-panel-footer">
+        <a
+          className="lp-btn lp-btn-solid lp-mobile-panel-cta"
+          href={whatsappUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => { if (result) countWhatsAppClick('whatsapp_result_click'); onClose(); }}
+        >
+          Falar no WhatsApp
+        </a>
+        <div className="lp-mobile-panel-contacts">
+          <span>{CONTACT.whatsappDisplay}</span>
+          <div className="lp-mobile-panel-contacts-links">
+            <a href={PROFILE.linkedin} target="_blank" rel="noopener noreferrer" onClick={onClose}>
+              LinkedIn
+            </a>
+            <a href={PROFILE.github} target="_blank" rel="noopener noreferrer" onClick={onClose}>
+              GitHub
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
 interface SiteHeaderProps {
   phase?: AuditPhase;
   result: AuditResult | null;
@@ -23,21 +106,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ phase = 'idle', result, 
 
   return (
     <>
-      <div className="lp-statusbar">
-        <div className="lp-wrap lp-statusbar-inner">
-          <span className="lp-statusbar-item">
-            <span
-              className={phase === 'running' ? 'lp-pulse is-running' : 'lp-pulse'}
-              aria-hidden="true"
-            />
-            análise de site grátis
-          </span>
-          <span className="lp-statusbar-sep">/</span>
-          <span className="lp-statusbar-item">atendimento remoto, sob demanda</span>
-          <span className="lp-statusbar-sep">/</span>
-          <span className="lp-statusbar-item">projetos com IA e aplicações web</span>
-        </div>
-      </div>
+      <StatusBar phase={phase} />
 
       {aberto && (
         <div className="lp-menu-backdrop" aria-hidden="true" onClick={fechar} />
@@ -93,66 +162,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ phase = 'idle', result, 
           </div>
         </div>
 
-        <div id={ID_MENU_MOVEL} className="lp-mobile-panel" hidden={!aberto}>
-          <div className="lp-wrap lp-mobile-panel-inner">
-            <nav aria-label="Seções da página">
-              <ul className="lp-mobile-nav-list">
-                {SECOES_DO_MENU.map((secao, indice) => (
-                  <li key={secao.id}>
-                    <a
-                      href={`#${secao.id}`}
-                      className={`lp-mobile-nav-link ${secao.destaque ? 'is-featured' : ''}`}
-                      onClick={fechar}
-                    >
-                      <span className="lp-mobile-nav-index" aria-hidden="true">
-                        {String(indice + 1).padStart(2, '0')}
-                      </span>
-                      <span className="lp-mobile-nav-label">{secao.label}</span>
-                      {secao.destaque && (
-                        <span className="lp-mobile-nav-dica" aria-hidden="true">
-                          ir para o formulário
-                        </span>
-                      )}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-
-            <div className="lp-mobile-panel-footer">
-              <a
-                className="lp-btn lp-btn-solid lp-mobile-panel-cta"
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => { if (result) countWhatsAppClick('whatsapp_result_click'); fechar(); }}
-              >
-                Falar no WhatsApp
-              </a>
-              <div className="lp-mobile-panel-contacts">
-                <span>{CONTACT.whatsappDisplay}</span>
-                <div className="lp-mobile-panel-contacts-links">
-                  <a
-                    href={PROFILE.linkedin}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={fechar}
-                  >
-                    LinkedIn
-                  </a>
-                  <a
-                    href={PROFILE.github}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={fechar}
-                  >
-                    GitHub
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <MobileMenuPanel aberto={aberto} whatsappUrl={whatsappUrl} result={result} onClose={fechar} />
       </header>
     </>
   );

@@ -5,21 +5,27 @@ import { RotuloDaSecao } from './RotuloDaSecao';
 const URL_RE = /(https?:\/\/[^\s]+)/g;
 
 function paragraphWithLinks(text: string): React.ReactNode[] {
-  return text.split(URL_RE).map((part, index) => {
+  const nodes: React.ReactNode[] = [];
+  let offset = 0;
+  for (const part of text.split(URL_RE)) {
+    const key = `${offset}:${part.slice(0, 16)}`;
+    offset += part.length;
     if (!/^https?:\/\//.test(part)) {
-      return <React.Fragment key={index}>{part}</React.Fragment>;
+      nodes.push(<React.Fragment key={key}>{part}</React.Fragment>);
+      continue;
     }
     const trailing = part.match(/[.,;:!?)]+$/)?.[0] ?? '';
     const href = trailing ? part.slice(0, -trailing.length) : part;
-    return (
-      <React.Fragment key={index}>
+    nodes.push(
+      <React.Fragment key={key}>
         <a href={href} rel="noopener noreferrer">
           {href}
         </a>
         {trailing}
-      </React.Fragment>
+      </React.Fragment>,
     );
-  });
+  }
+  return nodes;
 }
 
 export const FaqSection: React.FC = () => (

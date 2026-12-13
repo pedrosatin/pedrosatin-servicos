@@ -26,13 +26,13 @@ const SeletorDeDados = ({ onAnalisar }: SeletorDeDadosProps) => {
   };
 
   return (
-    <div className="dev-dados" role="group" aria-label="Dados da auditoria (só em dev)">
+    <fieldset className="dev-dados" aria-label="Dados da auditoria (só em dev)">
       {ESTADOS_DOS_DADOS.map(([chave, rotulo]) => (
         <button key={chave} type="button" aria-pressed={estado === chave} onClick={() => escolher(chave)}>
           {rotulo}
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 };
 

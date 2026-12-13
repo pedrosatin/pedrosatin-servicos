@@ -5,6 +5,59 @@ import type { DomainRegistration } from '../../lib/types';
 import { FactList } from './FactList';
 import { RotuloDaSecao } from './RotuloDaSecao';
 
+const DOMAIN_FACTS = [
+  {
+    label: 'Titularidade',
+    value: 'seu CPF ou CNPJ desde o primeiro dia, sem intermediário',
+  },
+  {
+    label: 'Custo do domínio',
+    value: 'a partir de R$ 40 ao ano pago direto ao Registro.br',
+  },
+  {
+    label: 'Hospedagem',
+    value: 'configurada em contas suas (Vercel, Cloudflare, AWS)',
+  },
+  {
+    label: 'Meu trabalho',
+    value: 'arquitetura, apontamento de DNS, SSL e publicação',
+  },
+];
+
+const DomainRegistrationCard: React.FC<{ domain: string; registration: DomainRegistration }> = ({
+  domain,
+  registration,
+}) => (
+  <div className="lp-domain-live">
+    <span className="lp-domain-live-label">Consulta feita agora em {domain}</span>
+    <dl>
+      <div>
+        <dt>Registrador</dt>
+        <dd>{registration.registrar ?? 'não informado'}</dd>
+      </div>
+      <div>
+        <dt>Registrado em</dt>
+        <dd>{formatDate(registration.registeredAt)}</dd>
+      </div>
+      <div>
+        <dt>Válido até</dt>
+        <dd>
+          {formatDate(registration.expiresAt)}
+          {registration.daysToExpire !== null && (
+            <span>
+              {' '}({registration.daysToExpire} {plural(registration.daysToExpire, 'dia', 'dias')})
+            </span>
+          )}
+        </dd>
+      </div>
+      <div>
+        <dt>DNSSEC</dt>
+        <dd>{registration.dnssec ? 'ativo' : 'não configurado'}</dd>
+      </div>
+    </dl>
+  </div>
+);
+
 interface DomainSectionProps {
   domain?: string;
   registration?: DomainRegistration | null;
@@ -23,59 +76,11 @@ export const DomainSection: React.FC<DomainSectionProps> = ({
       </p>
 
       <div className="lp-domain-facts">
-        <FactList
-          items={[
-            {
-              label: 'Titularidade',
-              value: 'seu CPF ou CNPJ desde o primeiro dia, sem intermediário',
-            },
-            {
-              label: 'Custo do domínio',
-              value: 'a partir de R$ 40 ao ano pago direto ao Registro.br',
-            },
-            {
-              label: 'Hospedagem',
-              value: 'configurada em contas suas (Vercel, Cloudflare, AWS)',
-            },
-            {
-              label: 'Meu trabalho',
-              value: 'arquitetura, apontamento de DNS, SSL e publicação',
-            },
-          ]}
-        />
+        <FactList items={DOMAIN_FACTS} />
       </div>
 
       {registration?.found && domain && (
-        <div className="lp-domain-live">
-          <span className="lp-domain-live-label">
-            Consulta feita agora em {domain}
-          </span>
-          <dl>
-            <div>
-              <dt>Registrador</dt>
-              <dd>{registration.registrar ?? 'não informado'}</dd>
-            </div>
-            <div>
-              <dt>Registrado em</dt>
-              <dd>{formatDate(registration.registeredAt)}</dd>
-            </div>
-            <div>
-              <dt>Válido até</dt>
-              <dd>
-                {formatDate(registration.expiresAt)}
-                {registration.daysToExpire !== null && (
-                  <span>
-                    {' '}({registration.daysToExpire} {plural(registration.daysToExpire, 'dia', 'dias')})
-                  </span>
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt>DNSSEC</dt>
-              <dd>{registration.dnssec ? 'ativo' : 'não configurado'}</dd>
-            </div>
-          </dl>
-        </div>
+        <DomainRegistrationCard domain={domain} registration={registration} />
       )}
 
       <div className="lp-domain-ext">
