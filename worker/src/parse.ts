@@ -1,4 +1,5 @@
 import type { HtmlReport, ImageStats, ScriptStats, RobotsReport } from '../../shared/report-types.ts';
+import { isRecord, jsonLdChildren, jsonLdTypesOf } from './guards.ts';
 
 export type { HtmlReport, RobotsReport } from '../../shared/report-types.ts';
 
@@ -94,22 +95,22 @@ function* rawElements(
   open: RegExp,
   close: RegExp,
   accept?: (openTag: string) => boolean,
-): Generator<RawElement> {
-  let from = 0;
-  for (let match = searchFrom(html, open, from); match; match = searchFrom(html, open, from)) {
+): Generator<RawElement, void> {
+  let match = searchFrom(html, open, 0);
+  while (match) {
     const start = match.index;
     const gt = findFrom(html, '>', start);
     if (gt === -1) return;
     const openTag = html.slice(start, gt + 1);
     if (accept && !accept(openTag)) {
-      from = gt + 1;
+      match = searchFrom(html, open, gt + 1);
       continue;
     }
     const closing = searchFrom(html, close, gt + 1);
     if (!closing) return;
     const end = closing.index + closing[0].length;
     yield { start, end, openTag, content: html.slice(gt + 1, closing.index) };
-    from = end;
+    match = searchFrom(html, open, end);
   }
 }
 
@@ -161,14 +162,23 @@ const TAG_OPEN = /<(meta|img|script|link|html)\b/gi;
 
 type TagName = 'meta' | 'img' | 'script' | 'link' | 'html';
 
+const TAG_BY_NAME: Record<string, TagName> = {
+  meta: 'meta',
+  img: 'img',
+  script: 'script',
+  link: 'link',
+  html: 'html',
+};
+
 const groupTags = (html: string): Record<TagName, string[]> => {
   const groups: Record<TagName, string[]> = { meta: [], img: [], script: [], link: [], html: [] };
-  let from = 0;
-  for (let match = searchFrom(html, TAG_OPEN, from); match; match = searchFrom(html, TAG_OPEN, from)) {
+  let match = searchFrom(html, TAG_OPEN, 0);
+  while (match) {
     const gt = findFrom(html, '>', match.index);
     if (gt === -1) break;
-    groups[match[1]?.toLowerCase() as TagName].push(html.slice(match.index, gt + 1));
-    from = gt + 1;
+    const tag = match[1] ? TAG_BY_NAME[match[1].toLowerCase()] : undefined;
+    if (tag) groups[tag].push(html.slice(match.index, gt + 1));
+    match = searchFrom(html, TAG_OPEN, gt + 1);
   }
   return groups;
 };
@@ -204,32 +214,32 @@ const STYLE_END = /<\/style\s*>/gi;
 const stripComments = (html: string): string => {
   const parts: string[] = [];
   let last = 0;
-  let from = 0;
   let noGt = false;
   const noClose: Record<string, boolean> = {};
+  let match = searchFrom(html, RAW_TEXT_OR_COMMENT_OPEN, 0);
 
-  for (
-    let match = searchFrom(html, RAW_TEXT_OR_COMMENT_OPEN, from);
-    match;
-    match = searchFrom(html, RAW_TEXT_OR_COMMENT_OPEN, from)
-  ) {
+  while (match) {
     const start = match.index;
     const rawName = match[1]?.toLowerCase();
 
     if (rawName) {
-      from = start + 1;
-      if (noGt || noClose[rawName]) continue;
+      if (noGt || noClose[rawName]) {
+        match = searchFrom(html, RAW_TEXT_OR_COMMENT_OPEN, start + 1);
+        continue;
+      }
       const gt = findFrom(html, '>', start);
       if (gt === -1) {
         noGt = true;
+        match = searchFrom(html, RAW_TEXT_OR_COMMENT_OPEN, start + 1);
         continue;
       }
       const closing = searchFrom(html, rawName === 'script' ? SCRIPT_END : STYLE_END, gt + 1);
       if (!closing) {
         noClose[rawName] = true;
+        match = searchFrom(html, RAW_TEXT_OR_COMMENT_OPEN, start + 1);
         continue;
       }
-      from = closing.index + closing[0].length;
+      match = searchFrom(html, RAW_TEXT_OR_COMMENT_OPEN, closing.index + closing[0].length);
       continue;
     }
 
@@ -240,7 +250,7 @@ const stripComments = (html: string): string => {
       break;
     }
     last = commentEnd + 3;
-    from = last;
+    match = searchFrom(html, RAW_TEXT_OR_COMMENT_OPEN, last);
   }
 
   if (last === 0) return html;
@@ -301,14 +311,14 @@ const detectPlatform = (html: string, generator: string | null): string | null =
 
 const CHARSET_AT_RE = /<meta\b[^>]*charset\s*=\s*["']?([^"'\s>]+)/iy;
 const findCharset = (html: string): string | null => {
-  let from = 0;
-  for (let match = searchFrom(html, META_OPEN, from); match; match = searchFrom(html, META_OPEN, from)) {
+  let match = searchFrom(html, META_OPEN, 0);
+  while (match) {
     CHARSET_AT_RE.lastIndex = match.index;
     const charset = CHARSET_AT_RE.exec(html);
     if (charset) return charset[1] ?? null;
     const gt = findFrom(html, '>', match.index);
     if (gt === -1) return null;
-    from = gt + 1;
+    match = searchFrom(html, META_OPEN, gt + 1);
   }
   return null;
 };
@@ -345,25 +355,12 @@ const exceedsNesting = (text: string, max: number): boolean => {
   return false;
 };
 
-const typesOf = (record: Record<string, unknown>): string[] => {
-  const type = record['@type'];
-  if (typeof type === 'string') return [type];
-  return Array.isArray(type) ? type.filter((t): t is string => typeof t === 'string') : [];
-};
-
-const jsonLdChildren = (node: unknown): unknown[] => {
-  if (Array.isArray(node)) return node;
-  if (!node || typeof node !== 'object') return [];
-  const graph = (node as Record<string, unknown>)['@graph'];
-  return Array.isArray(graph) ? graph : [];
-};
-
 const walkJsonLd = (root: unknown, types: Set<string>): void => {
   const stack: { node: unknown; depth: number }[] = [{ node: root, depth: 0 }];
   for (let item = stack.pop(); item; item = stack.pop()) {
     const { node, depth } = item;
-    if (!Array.isArray(node) && node && typeof node === 'object') {
-      for (const type of typesOf(node as Record<string, unknown>)) types.add(type);
+    if (isRecord(node)) {
+      for (const type of jsonLdTypesOf(node)) types.add(type);
     }
     if (depth >= MAX_JSON_LD_DEPTH) continue;
     const children = jsonLdChildren(node);
@@ -460,7 +457,8 @@ export const parseHtml = (html: string, bytes: number): HtmlReport => {
   const markup = stripComments(html);
   const tags = groupTags(markup);
 
-  const title = clean(rawElements(markup, TITLE_OPEN, TITLE_CLOSE).next().value?.content ?? null);
+  const firstTitle = rawElements(markup, TITLE_OPEN, TITLE_CLOSE).next();
+  const title = clean(firstTitle.done ? null : firstTitle.value.content);
   const metaDict = parseMetaTags(tags.meta);
   const getMeta = (keyAttr: 'name' | 'property', key: string) => metaDict.get(`${keyAttr}:${key.toLowerCase()}`) ?? null;
   const metaDescription = getMeta('name', 'description');

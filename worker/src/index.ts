@@ -1,3 +1,4 @@
+import { parseDohResponse, parseUpstreamError } from './guards.ts';
 import { countSitemapUrls, isSitemapIndex, parseHtml, parseRobots } from './parse.ts';
 import type { AuditReport, AuditResponse, RedirectHop, RobotsReport, SitemapReport } from '../../shared/report-types.ts';
 
@@ -124,7 +125,7 @@ const parseIpv6 = (host: string): Ipv6 | null => {
     const rest = hexGroups(after);
     const missing = 8 - head.length - rest.length - tail.length;
     if (missing < 1) return null;
-    all = [...head, ...new Array<number>(missing).fill(0), ...rest, ...tail];
+    all = [...head, ...Array.from<number>({ length: missing }).fill(0), ...rest, ...tail];
   }
   return isIpv6(all) ? all : null;
 };
@@ -172,11 +173,6 @@ export const ipVerdict = (host: string): boolean | null => {
   return v6 ? isInternalIpv6(v6) : null;
 };
 
-interface DohResponse {
-  Status?: number;
-  Answer?: { type: number; data: string }[];
-}
-
 export const resolveDoh = async (name: string, type: 'A' | 'AAAA'): Promise<string[]> => {
   const url = new URL('https://cloudflare-dns.com/dns-query');
   url.searchParams.set('name', name);
@@ -187,10 +183,10 @@ export const resolveDoh = async (name: string, type: 'A' | 'AAAA'): Promise<stri
     redirect: 'manual',
   });
   if (!res.ok) throw new Error('Falha ao verificar o DNS do destino.');
-  const data = JSON.parse((await readBodyLimited(res, 64_000)).text) as DohResponse;
-  if (data.Status === 3) return [];
-  if (data.Status !== 0) throw new Error('DNS do destino não foi confirmado.');
-  return (data.Answer ?? []).filter((a) => a.type === (type === 'A' ? 1 : 28)).map((a) => a.data);
+  const { status, ips } = parseDohResponse((await readBodyLimited(res, 64_000)).text, type);
+  if (status === 3) return [];
+  if (status !== 0) throw new Error('DNS do destino não foi confirmado.');
+  return ips;
 };
 
 type HostStatus = 'public' | 'blocked' | 'unresolved';
@@ -351,7 +347,7 @@ export const readBodyLimited = async (
   response: Response, limit = MAX_HTML_BYTES, timeoutMs = FETCH_TIMEOUT_MS,
 ): Promise<{ text: string; bytes: number }> => {
   if (!response.body) return { text: '', bytes: 0 };
-  const reader = response.body.getReader();
+  const reader: ReadableStreamDefaultReader<unknown> = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
   const deadline = AbortSignal.timeout(timeoutMs);
   const aborted = () => { void reader.cancel().catch(() => {}); };
@@ -360,10 +356,11 @@ export const readBodyLimited = async (
   let bytes = 0;
   try {
     while (bytes < limit) {
-      const { done, value } = await reader.read();
+      const result = await reader.read();
       deadline.throwIfAborted();
-      if (done) break;
-      const chunk = value.subarray(0, limit - bytes);
+      if (result.done) break;
+      if (!(result.value instanceof Uint8Array)) throw new TypeError('Chunk de resposta inválido.');
+      const chunk = result.value.subarray(0, limit - bytes);
       text += decoder.decode(chunk, { stream: true });
       bytes += chunk.length;
     }
@@ -520,34 +517,37 @@ const MAX_PAGESPEED_BYTES = 12_000_000;
 const PAGESPEED_CACHE_TTL_MS = 10 * 60 * 1000;
 const PAGESPEED_CACHE_MAX_CHARS = 8_000_000;
 
-class IsolateCache {
-  private entries = new Map<string, { body: string; expiresAt: number }>();
+class IsolateCache<T> {
+  private entries = new Map<string, { value: T; size: number; expiresAt: number }>();
   private chars = 0;
   private readonly ttlMs: number;
   private readonly maxChars: number;
+  private readonly sizeOf: (value: T) => number;
 
-  constructor(ttlMs: number, maxChars: number) {
+  constructor(ttlMs: number, maxChars: number, sizeOf: (value: T) => number) {
     this.ttlMs = ttlMs;
     this.maxChars = maxChars;
+    this.sizeOf = sizeOf;
   }
 
-  get(key: string, now: number): string | null {
+  get(key: string, now: number): T | null {
     const entry = this.entries.get(key);
     if (!entry) return null;
-    if (entry.expiresAt > now) return entry.body;
+    if (entry.expiresAt > now) return entry.value;
     this.delete(key);
     return null;
   }
 
-  set(key: string, body: string, now: number): void {
-    if (body.length > this.maxChars) return;
+  set(key: string, value: T, now: number): void {
+    const size = this.sizeOf(value);
+    if (size > this.maxChars) return;
     this.delete(key);
     for (const [oldKey, entry] of this.entries) {
-      if (entry.expiresAt > now && this.chars + body.length <= this.maxChars) break;
+      if (entry.expiresAt > now && this.chars + size <= this.maxChars) break;
       this.delete(oldKey);
     }
-    this.entries.set(key, { body, expiresAt: now + this.ttlMs });
-    this.chars += body.length;
+    this.entries.set(key, { value, size, expiresAt: now + this.ttlMs });
+    this.chars += size;
   }
 
   clear(): void {
@@ -558,20 +558,24 @@ class IsolateCache {
   private delete(key: string): void {
     const entry = this.entries.get(key);
     if (!entry) return;
-    this.chars -= entry.body.length;
+    this.chars -= entry.size;
     this.entries.delete(key);
   }
 }
 
-export const pageSpeedCache = new IsolateCache(PAGESPEED_CACHE_TTL_MS, PAGESPEED_CACHE_MAX_CHARS);
+export const pageSpeedCache = new IsolateCache<string>(
+  PAGESPEED_CACHE_TTL_MS, PAGESPEED_CACHE_MAX_CHARS, (body) => body.length,
+);
 
 const AUDIT_MAX_AGE_S = 120;
 export const AUDIT_CACHE_TTL_MS = AUDIT_MAX_AGE_S * 1000;
 const AUDIT_CACHE_MAX_CHARS = 2_000_000;
 
-export const auditCache = new IsolateCache(AUDIT_CACHE_TTL_MS, AUDIT_CACHE_MAX_CHARS);
+export const auditCache = new IsolateCache<AuditReport>(
+  AUDIT_CACHE_TTL_MS, AUDIT_CACHE_MAX_CHARS, (report) => JSON.stringify(report).length,
+);
 
-const isCacheableAudit = (report: AuditResponse): boolean =>
+const isCacheableAudit = (report: AuditResponse): report is AuditReport =>
   report.error === undefined && report.ok && report.robots !== null && !report.sitemap.error;
 
 export const PAGESPEED_UPSTREAM_LIMITS = {
@@ -659,23 +663,18 @@ const fetchPageSpeed = (target: URL, strategy: string, env: Env): Promise<Respon
   for (const category of ['performance', 'seo', 'accessibility', 'best-practices']) params.append('category', category);
   const googleHeaders: Record<string, string> = { referer: `${allowedOrigins(env)[0]}/` };
   if (env.PSI_KEY) googleHeaders['x-goog-api-key'] = env.PSI_KEY;
-  return fetch(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${params}`, {
+  return fetch(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${params.toString()}`, {
     headers: googleHeaders,
     redirect: 'manual',
     signal: AbortSignal.timeout(PAGESPEED_TIMEOUT_MS),
   });
 };
 
-const upstreamCode = (value: unknown): string | undefined =>
-  typeof value === 'string' && /^[A-Za-z_]{1,64}$/.test(value) ? value : undefined;
-
 const pageSpeedUpstreamError = async (response: Response, headers: Record<string, string>): Promise<Response> => {
   const reason = await readBodyLimited(response, 4_000)
-    .then(({ text }) => (JSON.parse(text) as { error?: { status?: unknown; errors?: { reason?: unknown }[] } }).error)
+    .then(({ text }) => parseUpstreamError(text))
     .catch(() => undefined);
-  console.warn(
-    'pagespeed upstream error', response.status, upstreamCode(reason?.status), upstreamCode(reason?.errors?.[0]?.reason),
-  );
+  console.warn('pagespeed upstream error', response.status, reason?.status, reason?.reason);
   return pageSpeedUnavailable(response.status >= 400 && response.status < 600 ? response.status : 502, headers);
 };
 
@@ -891,11 +890,11 @@ const audit = async (url: URL, env: Env, headers: Record<string, string>): Promi
   };
   const cacheKey = parseTarget(input)?.href;
   const cached = cacheKey ? auditCache.get(cacheKey, Date.now()) : null;
-  if (cached !== null) return reply({ ...(JSON.parse(cached) as AuditReport), input });
+  if (cached !== null) return reply({ ...cached, input });
 
   try {
     const report = await runAudit(input);
-    if (cacheKey && isCacheableAudit(report)) auditCache.set(cacheKey, JSON.stringify(report), Date.now());
+    if (cacheKey && isCacheableAudit(report)) auditCache.set(cacheKey, report, Date.now());
     return reply(report);
   } catch (error) {
     return reply({ ok: false, error: auditErrorMessage(error), input });
