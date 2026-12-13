@@ -1,0 +1,110 @@
+name: Static Analysis
+
+on:
+  pull_request:
+    branches:
+      - master
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches:
+      - master
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gate:
+    name: Block new violations
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            worker/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix worker ci
+
+      - name: Install Qlty CLI
+        uses: ./.github/actions/qlty
+
+      - name: Oxlint
+        run: npm run lint:ci
+
+      - name: Knip
+        if: ${{ !cancelled() }}
+        run: npm run lint:dead-code
+
+      - name: Qlty new smells
+        if: ${{ !cancelled() }}
+        run: npm run lint:smells -- "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+
+  report:
+    name: Full report
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            worker/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix worker ci
+
+      - name: Install Qlty CLI
+        uses: ./.github/actions/qlty
+
+      - name: Write report
+        env:
+          NO_COLOR: '1'
+        run: |
+          section() {
+            title="$1"
+            shift
+            output="$("$@" 2>&1)"
+            status=$?
+            {
+              printf '## %s\n\nExit code: %s\n\n````text\n' "$title" "$status"
+              printf '%s\n' "$output" | sed 's/\x1b\[[0-9;]*m//g' | head -c 200000
+              printf '````\n\n'
+            } >> "$GITHUB_STEP_SUMMARY"
+          }
+          set +e
+          section 'Oxlint' npx oxlint
+          section 'Knip' npx knip
+          section 'Qlty smells' qlty smells --all --no-snippets --quiet
+          section 'Qlty complexity (top 20)' qlty metrics --all --sort complexity --limit 20 --quiet

@@ -3,7 +3,7 @@ import { normalizeDomain } from './dominio';
 import { carregarAuditoria } from './fonteDaAuditoria';
 import type { AuditResult, AuditStep } from './types';
 
-export type AuditState = { domain: string; steps: AuditStep[] } & (
+type AuditState = { domain: string; steps: AuditStep[] } & (
   | { phase: 'idle' | 'running'; result: null; error: null }
   | { phase: 'done'; result: AuditResult; error: null }
   | { phase: 'error'; result: null; error: string }

@@ -68,7 +68,7 @@ export interface SitemapReport {
   error?: string;
 }
 
-export interface AuditFailure {
+interface AuditFailure {
   ok: false;
   error: string;
   input: string;

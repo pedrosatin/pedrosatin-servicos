@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "src/main.tsx",
+        "scripts/{check-comments,indexnow,prerender}.mjs"
+      ],
+      "project": ["src/**/*.{ts,tsx,js,mjs}", "shared/**/*.ts", "scripts/**/*.mjs"]
+    },
+    "worker": {
+      "project": ["*.mjs", "*.ts", "src/**/*.ts"]
+    }
+  }
+}
