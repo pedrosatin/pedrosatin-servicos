@@ -197,7 +197,7 @@ describe('LandingPage', () => {
   test('o HTML pré-renderizado já traz as regiões de status e de alerta, vazias, e os 9 rótulos iniciais', () => {
     const html = renderToString(<LandingPage />);
 
-    expect(html).toMatch(/<p role="status" class="lp-sr-only"><\/p>/);
+    expect(html).toMatch(/<output class="lp-sr-only"><\/output>/);
     expect(html).toMatch(/<p class="lp-error" role="alert"><\/p>/);
 
     const semAnalise = secoesVisiveis({ temComparacao: false, temAchados: false });

@@ -14,7 +14,7 @@ export const AnuncioDaAuditoria: React.FC<AnuncioDaAuditoriaProps> = ({
   domain,
   result,
 }) => (
-  <p role="status" className="lp-sr-only">
+  <output className="lp-sr-only">
     {anuncioDaAuditoria({ phase, domain, result })}
-  </p>
+  </output>
 );

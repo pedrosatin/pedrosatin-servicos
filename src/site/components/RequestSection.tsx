@@ -5,9 +5,8 @@ import { briefingWhatsAppUrl, contatoWhatsAppUrl, type Briefing } from '../../li
 import { ETAPAS_DEPOIS, TEXTO_NOTA_FORMULARIO } from '../../lib/prazos';
 import { NEED_OPTIONS } from '../../lib/services';
 import type { AuditResult } from '../../lib/types';
-import { RotuloDaSecao } from './RotuloDaSecao';
-
 import { ID_CAMPO_NOME } from '../fieldIds';
+import { RotuloDaSecao } from './RotuloDaSecao';
 
 const DESCRICAO_DA_ETAPA: Record<string, string> = {
   Levantamento:
@@ -16,6 +15,129 @@ const DESCRICAO_DA_ETAPA: Record<string, string> = {
   'Execução e entrega':
     'desenvolvimento com acompanhamento, publicação nas suas contas e auditoria final.',
 };
+
+interface BriefingFieldsProps {
+  briefing: Briefing;
+  onChange: (next: Briefing) => void;
+}
+
+const BriefingStepIdentificacao: React.FC<BriefingFieldsProps> = ({ briefing, onChange }) => (
+  <div className="lp-field-step">
+    <span className="lp-step-badge">1</span>
+    <div className="lp-step-body">
+      <h3>Quem é você</h3>
+      <div className="lp-field-row">
+        <label className="lp-field">
+          <span>Nome</span>
+          <input
+            id={ID_CAMPO_NOME}
+            name="nome"
+            value={briefing.name}
+            onChange={(event) => onChange({ ...briefing, name: event.target.value })}
+            placeholder="como devo te chamar"
+            autoComplete="name"
+          />
+        </label>
+        <label className="lp-field">
+          <span>Atividade ou projeto</span>
+          <input
+            name="atividade"
+            value={briefing.activity}
+            onChange={(event) => onChange({ ...briefing, activity: event.target.value })}
+            placeholder="app feito com IA, sistema, clínica, loja virtual"
+            autoComplete="off"
+          />
+        </label>
+      </div>
+    </div>
+  </div>
+);
+
+const BriefingStepNecessidade: React.FC<BriefingFieldsProps> = ({ briefing, onChange }) => (
+  <div className="lp-field-step">
+    <span className="lp-step-badge">2</span>
+    <div className="lp-step-body">
+      <h3 id="atendimento-necessidade">Do que você precisa</h3>
+      <fieldset className="lp-needs" aria-labelledby="atendimento-necessidade">
+        {NEED_OPTIONS.map((item) => (
+          <button
+            key={item}
+            type="button"
+            className={`lp-need ${briefing.need === item ? 'active' : ''}`}
+            aria-pressed={briefing.need === item}
+            onClick={() => onChange({ ...briefing, need: item })}
+          >
+            {item}
+          </button>
+        ))}
+      </fieldset>
+    </div>
+  </div>
+);
+
+const BriefingStepSituacao: React.FC<BriefingFieldsProps> = ({ briefing, onChange }) => (
+  <div className="lp-field-step">
+    <span className="lp-step-badge">3</span>
+    <div className="lp-step-body">
+      <h3>Situação atual</h3>
+      <label className="lp-field">
+        <span>Link do projeto ou site atual (opcional)</span>
+        <input
+          name="link"
+          value={briefing.currentSite}
+          onChange={(event) => onChange({ ...briefing, currentSite: event.target.value })}
+          placeholder="seusite.com.br, link do Lovable/v0/Bolt ou deixe em branco"
+          inputMode="url"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          autoComplete="url"
+        />
+      </label>
+      <label className="lp-field">
+        <span>Algo que eu deva saber antes</span>
+        <textarea
+          name="notas"
+          value={briefing.notes}
+          onChange={(event) => onChange({ ...briefing, notes: event.target.value })}
+          placeholder="ferramenta usada (Cursor, Lovable, v0, Bolt), erros encontrados, integrações necessárias"
+          autoComplete="off"
+          rows={3}
+        />
+      </label>
+    </div>
+  </div>
+);
+
+const RequestSidebar: React.FC = () => (
+  <aside className="lp-request-side">
+    <h3>O que acontece depois</h3>
+    <ol className="lp-etapas">
+      {ETAPAS_DEPOIS.map((item) => (
+        <li key={item.etapa}>
+          <strong>{item.etapa}</strong>
+          <span>{DESCRICAO_DA_ETAPA[item.etapa]}</span>
+          <dl>
+            <div>
+              <dt>Prazo</dt>
+              <dd>{item.prazo}</dd>
+            </div>
+            <div>
+              <dt>Você faz</dt>
+              <dd>{item.voceFaz}</dd>
+            </div>
+          </dl>
+        </li>
+      ))}
+    </ol>
+    <div className="lp-request-contact">
+      <span>WhatsApp</span>
+      <a href={contatoWhatsAppUrl()} target="_blank" rel="noopener noreferrer">
+        {CONTACT.whatsappDisplay}
+      </a>
+    </div>
+  </aside>
+);
 
 interface RequestSectionProps {
   briefing: Briefing;
@@ -41,95 +163,9 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
 
         <div className="lp-request-grid">
           <div className="lp-request-form">
-            <div className="lp-field-step">
-              <span className="lp-step-badge">1</span>
-              <div className="lp-step-body">
-                <h3>Quem é você</h3>
-                <div className="lp-field-row">
-                  <label className="lp-field">
-                    <span>Nome</span>
-                    <input
-                      id={ID_CAMPO_NOME}
-                      name="nome"
-                      value={briefing.name}
-                      onChange={(event) => onChange({ ...briefing, name: event.target.value })}
-                      placeholder="como devo te chamar"
-                      autoComplete="name"
-                    />
-                  </label>
-                  <label className="lp-field">
-                    <span>Atividade ou projeto</span>
-                    <input
-                      name="atividade"
-                      value={briefing.activity}
-                      onChange={(event) =>
-                        onChange({ ...briefing, activity: event.target.value })
-                      }
-                      placeholder="app feito com IA, sistema, clínica, loja virtual"
-                      autoComplete="off"
-                    />
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <div className="lp-field-step">
-              <span className="lp-step-badge">2</span>
-              <div className="lp-step-body">
-                <h3 id="atendimento-necessidade">Do que você precisa</h3>
-                <div
-                  className="lp-needs"
-                  role="group"
-                  aria-labelledby="atendimento-necessidade"
-                >
-                  {NEED_OPTIONS.map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      className={`lp-need ${briefing.need === item ? 'active' : ''}`}
-                      aria-pressed={briefing.need === item}
-                      onClick={() => onChange({ ...briefing, need: item })}
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="lp-field-step">
-              <span className="lp-step-badge">3</span>
-              <div className="lp-step-body">
-                <h3>Situação atual</h3>
-                <label className="lp-field">
-                  <span>Link do projeto ou site atual (opcional)</span>
-                  <input
-                    name="link"
-                    value={briefing.currentSite}
-                    onChange={(event) =>
-                      onChange({ ...briefing, currentSite: event.target.value })
-                    }
-                    placeholder="seusite.com.br, link do Lovable/v0/Bolt ou deixe em branco"
-                    inputMode="url"
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    autoComplete="url"
-                  />
-                </label>
-                <label className="lp-field">
-                  <span>Algo que eu deva saber antes</span>
-                  <textarea
-                    name="notas"
-                    value={briefing.notes}
-                    onChange={(event) => onChange({ ...briefing, notes: event.target.value })}
-                    placeholder="ferramenta usada (Cursor, Lovable, v0, Bolt), erros encontrados, integrações necessárias"
-                    autoComplete="off"
-                    rows={3}
-                  />
-                </label>
-              </div>
-            </div>
+            <BriefingStepIdentificacao briefing={briefing} onChange={onChange} />
+            <BriefingStepNecessidade briefing={briefing} onChange={onChange} />
+            <BriefingStepSituacao briefing={briefing} onChange={onChange} />
 
             <div className="lp-request-submit">
               <p className="lp-request-note">{TEXTO_NOTA_FORMULARIO}</p>
@@ -156,37 +192,7 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
             </div>
           </div>
 
-          <aside className="lp-request-side">
-            <h3>O que acontece depois</h3>
-            <ol className="lp-etapas">
-              {ETAPAS_DEPOIS.map((item) => (
-                <li key={item.etapa}>
-                  <strong>{item.etapa}</strong>
-                  <span>{DESCRICAO_DA_ETAPA[item.etapa]}</span>
-                  <dl>
-                    <div>
-                      <dt>Prazo</dt>
-                      <dd>{item.prazo}</dd>
-                    </div>
-                    <div>
-                      <dt>Você faz</dt>
-                      <dd>{item.voceFaz}</dd>
-                    </div>
-                  </dl>
-                </li>
-              ))}
-            </ol>
-            <div className="lp-request-contact">
-              <span>WhatsApp</span>
-              <a
-                href={contatoWhatsAppUrl()}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {CONTACT.whatsappDisplay}
-              </a>
-            </div>
-          </aside>
+          <RequestSidebar />
         </div>
       </div>
     </section>

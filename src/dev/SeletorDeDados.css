@@ -5,6 +5,8 @@
   z-index: 1000;
   display: flex;
   gap: 2px;
+  margin: 0;
+  border: 0;
   padding: 3px;
   border-radius: 999px;
   background: #d1d5db;
