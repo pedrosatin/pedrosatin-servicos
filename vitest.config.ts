@@ -9,7 +9,7 @@ export default defineConfig({
     globals: true,
     coverage: {
       provider: 'v8',
-      reporter: ['text-summary', 'lcov'],
+      reporter: ['text-summary', 'lcov', 'json'],
       include: ['src/**/*.{ts,tsx}', 'shared/**/*.ts', 'worker/src/**/*.ts'],
       exclude: ['**/*.test.{ts,tsx}', '**/*.d.ts'],
     },

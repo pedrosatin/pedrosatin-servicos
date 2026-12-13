@@ -3,6 +3,7 @@ import {
   coverageOf,
   crapScore,
   lineCoverage,
+  mergeCoverageJson,
   parseLcov,
   renderReport,
   scoreFunctions,
@@ -62,6 +63,36 @@ describe('coverageOf', () => {
 
   it('zera arquivo ausente do LCOV', () => {
     expect(coverageOf(outer, [outer], undefined)).toBe(0);
+  });
+
+  it('separa duas funções na mesma linha usando colunas do coverage-final.json', () => {
+    const cov = parseLcov(['SF:a.ts', 'DA:10,2', 'end_of_record'].join('\n'));
+    mergeCoverageJson(
+      cov,
+      JSON.stringify({
+        'a.ts': {
+          fnMap: {
+            0: { decl: { start: { line: 10, column: 16 } } },
+            1: { decl: { start: { line: 10, column: 48 } } },
+          },
+          f: { 0: 2, 1: 0 },
+        },
+      }),
+    );
+    const outerSameLine = fn(10, 10, { name: 'aborted', column: 16, start: 100, end: 180 });
+    const innerCatch = fn(10, 10, { name: '(anônima)', column: 48, start: 148, end: 160 });
+    expect(coverageOf(outerSameLine, [outerSameLine, innerCatch], cov.get('a.ts'))).toBe(1);
+    expect(coverageOf(innerCatch, [outerSameLine, innerCatch], cov.get('a.ts'))).toBe(0);
+  });
+
+  it('normaliza caminhos relativos, com ./ e absolutos ao cruzar LCOV e Oxlint', () => {
+    const root = '/repo';
+    const cases = ['src/x.ts', './src/x.ts', '/repo/src/x.ts'];
+    for (const sf of cases) {
+      const cov = parseLcov(['SF:' + sf, 'DA:1,1', 'end_of_record'].join('\n'), root);
+      const scored = scoreFunctions([fn(1, 1, { file: 'src/x.ts', complexity: 6 })], cov, root);
+      expect(scored[0].crap).toBe(6);
+    }
   });
 });
 

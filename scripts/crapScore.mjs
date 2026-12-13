@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,10 +16,16 @@ const MEASURE_ALL = {
   rules: { 'eslint/complexity': ['error', { max: 0 }] },
 };
 
+export const normalizeRepoPath = (filePath, root = process.cwd()) => {
+  const posix = filePath.replaceAll('\\', '/');
+  if (path.isAbsolute(filePath)) return path.relative(root, filePath).replaceAll('\\', '/');
+  return path.posix.normalize(posix).replace(/^\.\//, '');
+};
+
 export const crapScore = (complexity, coverage) =>
   complexity ** 2 * (1 - coverage) ** 3 + complexity;
 
-const emptyRecord = () => ({ lines: new Map(), declared: new Map(), calls: new Map() });
+const emptyRecord = () => ({ lines: new Map(), declared: new Map(), calls: new Map(), fnCalls: [] });
 
 const addEntry = (record, tag, value) => {
   const [first, ...rest] = value.split(',');
@@ -28,7 +34,7 @@ const addEntry = (record, tag, value) => {
   if (tag === 'FNDA') record.calls.set(rest.join(','), Number(first));
 };
 
-export const parseLcov = (text) => {
+export const parseLcov = (text, root = process.cwd()) => {
   const files = new Map();
   let record = emptyRecord();
   for (const line of text.split(/\r?\n/)) {
@@ -37,7 +43,7 @@ export const parseLcov = (text) => {
     const value = line.slice(separator + 1);
     if (tag === 'SF') {
       record = emptyRecord();
-      files.set(value.replaceAll('\\', '/'), record);
+      files.set(normalizeRepoPath(value, root), record);
     } else {
       addEntry(record, tag, value);
     }
@@ -45,17 +51,46 @@ export const parseLcov = (text) => {
   return files;
 };
 
-const callsAt = (record, line) =>
-  [...record.declared]
-    .filter(([, declaredAt]) => declaredAt === line)
+export const mergeCoverageJson = (files, jsonText, root = process.cwd()) => {
+  const data = JSON.parse(jsonText);
+  for (const [rawPath, entry] of Object.entries(data)) {
+    const key = normalizeRepoPath(rawPath, root);
+    const record = files.get(key) ?? emptyRecord();
+    files.set(key, record);
+    for (const [id, meta] of Object.entries(entry.fnMap ?? {})) {
+      const loc = meta.decl ?? meta.loc;
+      if (!loc?.start) continue;
+      record.fnCalls.push({
+        line: loc.start.line,
+        column: loc.start.column ?? 0,
+        hits: entry.f?.[id] ?? 0,
+      });
+    }
+  }
+  return files;
+};
+
+const callsAt = (record, fn) => {
+  if (record.fnCalls?.length > 0 && typeof fn.column === 'number') {
+    const sameLine = record.fnCalls.filter((entry) => entry.line === fn.line);
+    if (sameLine.length > 0) {
+      const closest = sameLine.reduce((best, item) =>
+        Math.abs(item.column - fn.column) < Math.abs(best.column - fn.column) ? item : best,
+      );
+      return [closest.hits];
+    }
+  }
+  return [...record.declared]
+    .filter(([, declaredAt]) => declaredAt === fn.line)
     .map(([name]) => record.calls.get(name) ?? 0);
+};
 
 const isInside = (inner, outer) =>
   inner !== outer && inner.start >= outer.start && inner.end <= outer.end;
 
 export const coverageOf = (fn, siblings, record) => {
   if (!record) return 0;
-  const calls = callsAt(record, fn.line);
+  const calls = callsAt(record, fn);
   if (calls.length > 0 && calls.every((hits) => hits === 0)) return 0;
   const nested = siblings.filter((other) => isInside(other, fn));
   const own = [...record.lines].filter(
@@ -74,24 +109,27 @@ const nameOf = (message, before) =>
   /([\w$]+)\s*[=:]\s*(?:async\s*)?$/.exec(before)?.[1] ??
   '(anônima)';
 
-export const toFunction = ({ message, filename, labels }, source) => {
+export const toFunction = ({ message, filename, labels }, source, root = process.cwd()) => {
   const { offset, length, line } = labels[0].span;
   const body = source.subarray(offset, offset + length).toString('utf8');
   const lineStart = source.lastIndexOf('\n', offset) + 1;
+  const before = source.subarray(lineStart, offset).toString('utf8');
   return {
-    file: filename,
-    name: nameOf(message, source.subarray(lineStart, offset).toString('utf8')),
+    file: normalizeRepoPath(filename, root),
+    name: nameOf(message, before),
     complexity: Number(/complexity of (\d+)/.exec(message)[1]),
     start: offset,
     end: offset + length,
     line,
+    column: before.length,
     endLine: line + body.split('\n').length - 1,
   };
 };
 
-export const scoreFunctions = (functions, coverage) => {
-  const byFile = Map.groupBy(functions, (fn) => fn.file);
-  return functions
+export const scoreFunctions = (functions, coverage, root = process.cwd()) => {
+  const normalized = functions.map((fn) => ({ ...fn, file: normalizeRepoPath(fn.file, root) }));
+  const byFile = Map.groupBy(normalized, (fn) => fn.file);
+  return normalized
     .map((fn) => {
       const covered = coverageOf(fn, byFile.get(fn.file), coverage.get(fn.file));
       return { ...fn, coverage: covered, crap: crapScore(fn.complexity, covered) };
@@ -103,6 +141,12 @@ export const lineCoverage = (coverage, files) => {
   const hits = files.flatMap((file) => [...(coverage.get(file)?.lines.values() ?? [])]);
   return hits.length === 0 ? 0 : hits.filter((count) => count > 0).length / hits.length;
 };
+
+const matchesTargets = (file, targets) =>
+  targets.some((target) => {
+    const clean = target.replace(/\/+$/, '');
+    return file === clean || file.startsWith(`${clean}/`);
+  });
 
 const percent = (ratio) => `${(ratio * 100).toFixed(1)}%`;
 
@@ -148,15 +192,27 @@ const measureComplexity = (root, targets) => {
 const main = () => {
   const root = process.cwd();
   const targets = process.argv.length > 2 ? process.argv.slice(2) : TARGETS;
-  const coverage = parseLcov(readFileSync(path.join(root, 'coverage/lcov.info'), 'utf8'));
+  const lcovPath = path.join(root, 'coverage/lcov.info');
+  if (!existsSync(lcovPath)) {
+    console.error('Arquivo coverage/lcov.info ausente. Rode `npm run test:coverage` antes.');
+    process.exitCode = 1;
+    return;
+  }
+  const coverage = parseLcov(readFileSync(lcovPath, 'utf8'), root);
+  const jsonPath = path.join(root, 'coverage/coverage-final.json');
+  if (existsSync(jsonPath)) mergeCoverageJson(coverage, readFileSync(jsonPath, 'utf8'), root);
+
   const sources = new Map();
   const functions = measureComplexity(root, targets).map((diagnostic) => {
     const { filename } = diagnostic;
     if (!sources.has(filename)) sources.set(filename, readFileSync(path.join(root, filename)));
-    return toFunction(diagnostic, sources.get(filename));
+    return toFunction(diagnostic, sources.get(filename), root);
   });
-  const scored = scoreFunctions(functions, coverage);
-  console.log(renderReport(scored, lineCoverage(coverage, [...sources.keys()])));
+  const scored = scoreFunctions(functions, coverage, root);
+  const coveredFiles = [...coverage.keys()].filter(
+    (file) => !SKIPPED.test(file) && matchesTargets(file, targets),
+  );
+  console.log(renderReport(scored, lineCoverage(coverage, coveredFiles)));
 };
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();
