@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, symlinkSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { changesSince, withWorktree } from './gitBase.mjs';
@@ -28,7 +28,8 @@ const group = (diagnostics, renames) => {
   for (const diagnostic of diagnostics) {
     const { subject, value } = describe(diagnostic);
     const file = renames.get(diagnostic.filename) ?? diagnostic.filename;
-    const key = [diagnostic.code, file, subject].join(' | ');
+    const anchor = METRIC_RULES.has(diagnostic.code) ? (diagnostic.sourceLine ?? '') : '';
+    const key = [diagnostic.code, file, subject, anchor].join(' | ');
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push({ diagnostic, value });
   }
@@ -61,14 +62,34 @@ export const parseReport = (stdout) => {
   return report.diagnostics;
 };
 
+const attachSourceLines = (diagnostics, cwd) => {
+  const cache = new Map();
+  return diagnostics.map((diagnostic) => {
+    if (!METRIC_RULES.has(diagnostic.code)) return diagnostic;
+    const line = diagnostic.labels?.[0]?.span?.line;
+    if (!line) return diagnostic;
+    if (!cache.has(diagnostic.filename)) {
+      const fullPath = path.join(cwd, diagnostic.filename);
+      cache.set(
+        diagnostic.filename,
+        existsSync(fullPath) ? readFileSync(fullPath, 'utf8').split('\n') : [],
+      );
+    }
+    return { ...diagnostic, sourceLine: cache.get(diagnostic.filename)[line - 1]?.trim() ?? '' };
+  });
+};
+
 const scan = (bin, cwd) => {
   try {
-    return parseReport(
-      execFileSync(bin, ['-f', 'json'], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }),
+    return attachSourceLines(
+      parseReport(
+        execFileSync(bin, ['-f', 'json'], { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }),
+      ),
+      cwd,
     );
   } catch (error) {
     if (error.status !== 1) throw error;
-    return parseReport(error.stdout);
+    return attachSourceLines(parseReport(error.stdout), cwd);
   }
 };
 

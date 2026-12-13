@@ -12,12 +12,14 @@ const diagnostic = (code, filename, message, line = 1) => ({
 const assercao = (filename, line) =>
   diagnostic('typescript(no-unnecessary-type-assertion)', filename, 'Asserção desnecessária.', line);
 
-const longa = (lines, name = 'extrai') =>
-  diagnostic(
+const longa = (lines, name = 'extrai', sourceLine = `const ${name} = () => {`) => ({
+  ...diagnostic(
     'eslint(max-lines-per-function)',
     'a.ts',
     `The function \`${name}\` has too many lines (${lines}). Maximum allowed is 80.`,
-  );
+  ),
+  sourceLine,
+});
 
 describe('findNewDiagnostics', () => {
   it('ignora aviso antigo que só mudou de linha', () => {
@@ -45,9 +47,12 @@ describe('findNewDiagnostics', () => {
     expect(findNewDiagnostics([longa(120)], [pior])).toEqual([pior]);
   });
 
-  it('compara cada função anônima com um valor próprio da base', () => {
-    expect(findNewDiagnostics([longa(200), longa(90)], [longa(130), longa(89)])).toEqual([]);
-    expect(findNewDiagnostics([longa(200), longa(90)], [longa(201), longa(80)])).toHaveLength(1);
+  it('impede que uma função anônima herde o orçamento de outra no mesmo arquivo', () => {
+    const fnA = (lines) => longa(lines, 'anonymous', 'const first = () => {');
+    const fnB = (lines) => longa(lines, 'anonymous', 'const second = () => {');
+    const piorada = fnB(130);
+    expect(findNewDiagnostics([fnA(200), fnB(90)], [piorada])).toEqual([piorada]);
+    expect(findNewDiagnostics([fnA(200), fnB(90)], [fnA(190), fnB(89)])).toEqual([]);
   });
 
   it('não confunde número no nome da função com a medida', () => {

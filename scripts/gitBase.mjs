@@ -25,18 +25,39 @@ export const parseRenames = (nameStatusZ) => {
 
 export const withWorktree = (ref, root, callback) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'lint-base-'));
+  let worktreeAdded = false;
+  const cleanup = () => {
+    if (worktreeAdded) {
+      worktreeAdded = false;
+      try {
+        run('git', ['worktree', 'remove', '--force', dir], root);
+      } catch {
+        void 0;
+      }
+    }
+    rmSync(dir, { recursive: true, force: true });
+  };
+  const onSignal = (signal) => {
+    cleanup();
+    process.exit(signal === 'SIGINT' ? 130 : 143);
+  };
+  process.once('SIGINT', onSignal);
+  process.once('SIGTERM', onSignal);
   try {
     run('git', ['worktree', 'add', '--detach', '--force', dir, ref], root);
+    worktreeAdded = true;
     return callback(dir);
   } finally {
-    run('git', ['worktree', 'remove', '--force', dir], root);
-    rmSync(dir, { recursive: true, force: true });
+    process.off('SIGINT', onSignal);
+    process.off('SIGTERM', onSignal);
+    cleanup();
   }
 };
 
 const resolveMergeBase = (upstream, root) => {
   try {
-    return run('git', ['merge-base', upstream, 'HEAD'], root).trim();
+    const resolved = run('git', ['rev-parse', '--verify', '--end-of-options', upstream], root).trim();
+    return run('git', ['merge-base', resolved, 'HEAD'], root).trim();
   } catch (error) {
     console.error(
       `Não foi possível calcular o merge-base com "${upstream}". ` +

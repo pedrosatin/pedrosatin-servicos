@@ -17,17 +17,41 @@ const keyOf = (result, renames) => {
   return [result.ruleId, renames.get(uri) ?? uri, subject].join(' | ');
 };
 
+const COUNT_RE = /\(\s*count\s*=\s*(\d+(?:\.\d+)?)\s*\)/i;
+
+const metricOf = (result) => {
+  if (result.ruleId.endsWith('-code')) return null;
+  if (typeof result.properties?.actual === 'number') return result.properties.actual;
+  const match = COUNT_RE.exec(result.message.text);
+  return match ? Number(match[1]) : null;
+};
+
 export const findNewSmells = (base, head, renames = new Map()) => {
-  const allowance = new Map();
+  const buckets = new Map();
   for (const result of base) {
     const key = keyOf(result, new Map());
-    allowance.set(key, (allowance.get(key) ?? 0) + 1);
+    const list = buckets.get(key) ?? [];
+    list.push(metricOf(result));
+    buckets.set(key, list);
+  }
+  for (const list of buckets.values()) {
+    list.sort((a, b) => (a ?? -Infinity) - (b ?? -Infinity));
   }
   return head.filter((result) => {
     const key = keyOf(result, renames);
-    const left = allowance.get(key) ?? 0;
-    allowance.set(key, left - 1);
-    return left <= 0;
+    const list = buckets.get(key);
+    if (!list || list.length === 0) return true;
+    const value = metricOf(result);
+    if (value === null) {
+      list.shift();
+      return false;
+    }
+    const idx = list.findIndex((baseVal) => baseVal === null || value <= baseVal);
+    if (idx !== -1) {
+      list.splice(idx, 1);
+      return false;
+    }
+    return true;
   });
 };
 

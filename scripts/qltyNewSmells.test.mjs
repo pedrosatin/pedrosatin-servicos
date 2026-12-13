@@ -13,8 +13,11 @@ const complexa = (uri, count) =>
   smell('qlty:function-complexity', uri, `Function with high complexity (count = ${count}): f`);
 
 describe('findNewSmells', () => {
-  it('ignora smell que já existia, mesmo com outra contagem', () => {
-    expect(findNewSmells([complexa('a.ts', 19)], [complexa('a.ts', 25)])).toEqual([]);
+  it('deixa passar smell que melhorou ou manteve a contagem, e acusa piora', () => {
+    expect(findNewSmells([complexa('a.ts', 19)], [complexa('a.ts', 18)])).toEqual([]);
+    expect(findNewSmells([complexa('a.ts', 19)], [complexa('a.ts', 19)])).toEqual([]);
+    const pior = complexa('a.ts', 25);
+    expect(findNewSmells([complexa('a.ts', 19)], [pior])).toEqual([pior]);
   });
 
   it('acusa smell em arquivo que não o tinha', () => {
