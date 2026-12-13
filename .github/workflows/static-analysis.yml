@@ -110,3 +110,10 @@ jobs:
           section 'Knip' npx knip
           section 'Qlty smells' qlty smells --all --no-snippets --quiet
           section 'Qlty complexity (top 20)' qlty metrics --all --sort complexity --limit 20 --quiet
+
+      - name: CRAP hotspots
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          npm run test:coverage
+          node scripts/crapScore.mjs >> "$GITHUB_STEP_SUMMARY"
