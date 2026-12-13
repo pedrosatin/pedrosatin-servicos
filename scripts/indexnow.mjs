@@ -32,4 +32,4 @@ async function submitIndexNow() {
   }
 }
 
-submitIndexNow();
+await submitIndexNow();

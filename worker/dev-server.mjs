@@ -37,25 +37,32 @@ const env = {
   PSI_KEY: process.env.PSI_KEY,
 };
 
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url ?? '/', `http://localhost:${PORT}`);
-  const request = new Request(url, {
-    method: req.method,
-    headers: Object.entries(req.headers).flatMap(([key, value]) =>
-      value === undefined ? [] : [[key, Array.isArray(value) ? value.join(', ') : value]],
-    ),
-  });
-
-  request.headers.set('cf-connecting-ip', req.socket.remoteAddress ?? 'local');
-
+const handleRequest = async (req, res) => {
   try {
+    const url = new URL(req.url ?? '/', `http://localhost:${PORT}`);
+    const request = new Request(url, {
+      method: req.method,
+      headers: Object.entries(req.headers).flatMap(([key, value]) =>
+        value === undefined ? [] : [[key, Array.isArray(value) ? value.join(', ') : value]],
+      ),
+    });
+
+    request.headers.set('cf-connecting-ip', req.socket.remoteAddress ?? 'local');
+
     const response = await worker.fetch(request, env);
+    const body = Buffer.from(await response.arrayBuffer());
     res.writeHead(response.status, Object.fromEntries(response.headers));
-    res.end(Buffer.from(await response.arrayBuffer()));
+    res.end(body);
   } catch (error) {
-    res.writeHead(500, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ error: String(error) }));
+    if (!res.headersSent) {
+      res.writeHead(500, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: String(error) }));
+    }
   }
+};
+
+const server = createServer((req, res) => {
+  void handleRequest(req, res);
 });
 
 server.listen(PORT, '127.0.0.1', () => {

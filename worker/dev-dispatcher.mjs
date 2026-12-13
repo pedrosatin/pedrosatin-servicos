@@ -147,10 +147,16 @@ export const createSafeLookup = ({
     return;
   }
 
-  resolvePublicViaDoh(host, dohLookup).then(
-    (entries) => deliverLookupResult(filterByFamily(entries, opts.family), hostname, opts, cb),
-    (error) => cb(error instanceof Error ? error : new Error(String(error))),
-  );
+  void (async () => {
+    let entries;
+    try {
+      entries = await resolvePublicViaDoh(host, dohLookup);
+    } catch (error) {
+      cb(error instanceof Error ? error : new Error(String(error)));
+      return;
+    }
+    deliverLookupResult(filterByFamily(entries, opts.family), hostname, opts, cb);
+  })();
 };
 
 /**
@@ -177,7 +183,7 @@ export const createSafeAgent = ({
   const connect = (options, callback) => {
     if (isBlockedLiteralOrName(options.hostname)) {
       callback(blockedConnectionError(options.hostname));
-      return;
+      return undefined;
     }
     return baseConnect(options, callback);
   };
