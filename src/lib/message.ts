@@ -47,24 +47,34 @@ export interface Briefing {
   notes: string;
 }
 
-export const briefingWhatsAppUrl = (briefing: Briefing, result: AuditResult | null): string => {
-  const lines: string[] = ['Olá Pedro, vim pela sua página de serviços web.'];
-
-  if (briefing.name.trim()) lines.push(`Meu nome é ${briefing.name.trim()}.`);
-  if (briefing.activity.trim()) lines.push(`Projeto / Atividade: ${briefing.activity.trim()}.`);
-  if (briefing.need.trim()) lines.push(`Necessidade: ${briefing.need.trim()}.`);
-
-  const site = briefing.currentSite.trim();
-  if (site) lines.push(`Link / Site atual: ${site}`);
-
-  if (result && result.domain === normalizeDomain(site)) {
-    if (result.verdict.kind === 'scored') lines.push(`Resultado do diagnóstico: ${result.verdict.value}/100.`);
-    const problems = mainProblems(result);
-    if (problems.length > 0) lines.push('Pontos encontrados na análise:', ...problems);
+const auditLinesForBriefing = (site: string, result: AuditResult | null): string[] => {
+  if (!result || result.domain !== normalizeDomain(site)) return [];
+  const lines: string[] = [];
+  if (result.verdict.kind === 'scored') {
+    lines.push(`Resultado do diagnóstico: ${result.verdict.value}/100.`);
   }
+  const problems = mainProblems(result);
+  if (problems.length > 0) lines.push('Pontos encontrados na análise:', ...problems);
+  return lines;
+};
 
-  if (briefing.notes.trim()) lines.push(`Detalhes (ferramenta, erros, integrações): ${briefing.notes.trim()}`);
+const optionalLine = (value: string, format: (trimmed: string) => string): string[] => {
+  const trimmed = value.trim();
+  return trimmed ? [format(trimmed)] : [];
+};
 
-  lines.push('', 'Podemos conversar sobre o levantamento técnico e o orçamento?');
+export const briefingWhatsAppUrl = (briefing: Briefing, result: AuditResult | null): string => {
+  const site = briefing.currentSite.trim();
+  const lines = [
+    'Olá Pedro, vim pela sua página de serviços web.',
+    ...optionalLine(briefing.name, (v) => `Meu nome é ${v}.`),
+    ...optionalLine(briefing.activity, (v) => `Projeto / Atividade: ${v}.`),
+    ...optionalLine(briefing.need, (v) => `Necessidade: ${v}.`),
+    ...optionalLine(site, (v) => `Link / Site atual: ${v}`),
+    ...auditLinesForBriefing(site, result),
+    ...optionalLine(briefing.notes, (v) => `Detalhes (ferramenta, erros, integrações): ${v}`),
+    '',
+    'Podemos conversar sobre o levantamento técnico e o orçamento?',
+  ];
   return buildWhatsAppUrl(lines.join('\n'));
 };
