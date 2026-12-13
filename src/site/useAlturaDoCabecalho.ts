@@ -7,7 +7,7 @@ export const useAlturaDoCabecalho = <T extends HTMLElement>() => {
 
   useEffect(() => {
     const elemento = ref.current;
-    if (!elemento) return;
+    if (!elemento) return undefined;
 
     const raiz = document.documentElement;
     const publicar = (): void => {
