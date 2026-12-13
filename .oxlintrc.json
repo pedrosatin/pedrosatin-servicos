@@ -27,7 +27,7 @@
     "promise/no-return-in-finally": "error",
     "unicorn/consistent-function-scoping": "off",
     "unicorn/no-array-sort": "warn",
-    "unicorn/no-new-array": "warn",
+    "unicorn/no-new-array": "error",
     "unicorn/no-abusive-eslint-disable": "error",
     "unicorn/error-message": "error",
     "unicorn/throw-new-error": "error",
@@ -36,7 +36,7 @@
     "typescript/consistent-return": "warn",
     "typescript/no-unnecessary-type-assertion": "warn",
     "typescript/no-unsafe-type-assertion": "warn",
-    "typescript/restrict-template-expressions": "warn",
+    "typescript/restrict-template-expressions": "error",
     "typescript/no-floating-promises": "warn",
     "typescript/no-misused-promises": "warn",
     "typescript/no-unsafe-argument": "warn",
@@ -54,7 +54,7 @@
     "eslint/no-script-url": "error",
     "eslint/no-self-compare": "error",
     "eslint/no-template-curly-in-string": "error",
-    "eslint/no-useless-assignment": "warn",
+    "eslint/no-useless-assignment": "error",
     "eslint/no-shadow": "warn",
     "eslint/max-nested-callbacks": ["error", 4],
     "eslint/max-params": ["warn", 4],
@@ -87,6 +87,16 @@
       "rules": {
         "typescript/no-unsafe-argument": "error",
         "typescript/no-unsafe-call": "error"
+      }
+    },
+    {
+      "files": ["worker/src/**/*.ts"],
+      "rules": {
+        "typescript/no-unsafe-argument": "error",
+        "typescript/no-unsafe-assignment": "error",
+        "typescript/no-unsafe-call": "error",
+        "typescript/no-unsafe-member-access": "error",
+        "typescript/no-unsafe-type-assertion": "error"
       }
     },
     {
