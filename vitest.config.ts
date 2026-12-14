@@ -7,5 +7,11 @@ export default defineConfig({
     environment: 'node',
     setupFiles: ['./vitest.setup.ts'],
     globals: true,
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', 'lcov', 'json'],
+      include: ['src/**/*.{ts,tsx}', 'shared/**/*.ts', 'worker/src/**/*.ts'],
+      exclude: ['**/*.test.{ts,tsx}', '**/*.d.ts'],
+    },
   },
 });

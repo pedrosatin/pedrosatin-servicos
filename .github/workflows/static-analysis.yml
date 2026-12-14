@@ -110,3 +110,21 @@ jobs:
           section 'Knip' npx knip
           section 'Qlty smells' qlty smells --all --no-snippets --quiet
           section 'Qlty complexity (top 20)' qlty metrics --all --sort complexity --limit 20 --quiet
+
+      - name: CRAP hotspots
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          set +e
+          npm run test:coverage
+          cov_status=$?
+          if [ "$cov_status" -ne 0 ]; then
+            printf '## CRAP score\n\nFalha ao executar `npm run test:coverage` (código %s).\n\n' "$cov_status" >> "$GITHUB_STEP_SUMMARY"
+            exit "$cov_status"
+          fi
+          node scripts/crapScore.mjs >> "$GITHUB_STEP_SUMMARY"
+          crap_status=$?
+          if [ "$crap_status" -ne 0 ]; then
+            printf '## CRAP score\n\nFalha ao executar `node scripts/crapScore.mjs` (código %s).\n\n' "$crap_status" >> "$GITHUB_STEP_SUMMARY"
+            exit "$crap_status"
+          fi
