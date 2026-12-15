@@ -105,7 +105,7 @@ export const buildStructuredData = (): string =>
         '@type': 'WebPage',
         '@id': PAGE_ID,
         url: `${SITE_URL}/`,
-        name: 'Publicação, Deploy e Engenharia para Projetos criados com IA | Pedro Satin',
+        name: 'Publicar app de IA: domínio, banco, deploy | Pedro Satin',
         description: DESCRIPTION,
         inLanguage: 'pt-BR',
         isPartOf: { '@id': SITE_ID },

@@ -78,6 +78,7 @@ const json = (data: unknown, status: number, headers: Record<string, string>): R
     status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
+      'x-robots-tag': 'noindex',
       ...(status >= 400 ? { 'cache-control': 'no-store' } : {}),
       ...headers,
     },

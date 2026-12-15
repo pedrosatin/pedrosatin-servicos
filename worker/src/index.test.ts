@@ -380,6 +380,7 @@ describe('audit handler', () => {
     ];
     expect(cases.map(([, response]) => response.status)).toEqual([404, 405, 400, 403]);
     for (const [name, response] of cases) expect(response.headers.get('cache-control'), name).toBe('no-store');
+    for (const [name, response] of cases) expect(response.headers.get('x-robots-tag'), name).toBe('noindex');
   });
 
   it('answers a failed audit and a rate limit with no-store', async () => {
