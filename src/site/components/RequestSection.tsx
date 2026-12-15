@@ -5,7 +5,7 @@ import { briefingWhatsAppUrl, contatoWhatsAppUrl, type Briefing } from '../../li
 import { ETAPAS_DEPOIS, TEXTO_NOTA_FORMULARIO } from '../../lib/prazos';
 import { NEED_OPTIONS } from '../../lib/services';
 import type { AuditResult } from '../../lib/types';
-import { ID_CAMPO_NOME } from '../fieldIds';
+import { ID_CAMPO_ATIVIDADE, ID_CAMPO_LINK, ID_CAMPO_NOME, ID_CAMPO_NOTAS } from '../fieldIds';
 import { RotuloDaSecao } from './RotuloDaSecao';
 
 const DESCRICAO_DA_ETAPA: Record<string, string> = {
@@ -41,6 +41,7 @@ const BriefingStepIdentificacao: React.FC<BriefingFieldsProps> = ({ briefing, on
         <label className="lp-field">
           <span>Atividade ou projeto</span>
           <input
+            id={ID_CAMPO_ATIVIDADE}
             name="atividade"
             value={briefing.activity}
             onChange={(event) => onChange({ ...briefing, activity: event.target.value })}
@@ -83,6 +84,7 @@ const BriefingStepSituacao: React.FC<BriefingFieldsProps> = ({ briefing, onChang
       <label className="lp-field">
         <span>Link do projeto ou site atual (opcional)</span>
         <input
+          id={ID_CAMPO_LINK}
           name="link"
           value={briefing.currentSite}
           onChange={(event) => onChange({ ...briefing, currentSite: event.target.value })}
@@ -97,6 +99,7 @@ const BriefingStepSituacao: React.FC<BriefingFieldsProps> = ({ briefing, onChang
       <label className="lp-field">
         <span>Algo que eu deva saber antes</span>
         <textarea
+          id={ID_CAMPO_NOTAS}
           name="notas"
           value={briefing.notes}
           onChange={(event) => onChange({ ...briefing, notes: event.target.value })}

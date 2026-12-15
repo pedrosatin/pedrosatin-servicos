@@ -12,6 +12,12 @@ import {
   TEXTO_PRAZO_LEVANTAMENTO,
 } from '../../lib/prazos';
 import { NEEDS } from '../../lib/services';
+import {
+  ID_CAMPO_ATIVIDADE,
+  ID_CAMPO_LINK,
+  ID_CAMPO_NOME,
+  ID_CAMPO_NOTAS,
+} from '../fieldIds';
 import { RequestSection } from './RequestSection';
 
 const Formulario = () => {
@@ -175,6 +181,23 @@ describe('RequestSection: atributos dos campos para celular e preenchimento', ()
     expect(link).toHaveAttribute('autocomplete', 'url');
     expect(notas).toHaveAttribute('name', 'notas');
     expect(notas).toHaveAttribute('autocomplete', 'off');
+  });
+
+  test('todos os quatro campos têm id estável para rótulo e foco programático', () => {
+    render(<Formulario />);
+
+    expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveAttribute('id', ID_CAMPO_NOME);
+    expect(screen.getByRole('textbox', { name: 'Atividade ou projeto' })).toHaveAttribute(
+      'id',
+      ID_CAMPO_ATIVIDADE,
+    );
+    expect(
+      screen.getByRole('textbox', { name: 'Link do projeto ou site atual (opcional)' }),
+    ).toHaveAttribute('id', ID_CAMPO_LINK);
+    expect(screen.getByRole('textbox', { name: 'Algo que eu deva saber antes' })).toHaveAttribute(
+      'id',
+      ID_CAMPO_NOTAS,
+    );
   });
 });
 

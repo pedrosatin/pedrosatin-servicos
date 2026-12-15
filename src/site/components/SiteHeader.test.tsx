@@ -89,6 +89,61 @@ describe('SiteHeader', () => {
     expect(document.activeElement).toBe(botao);
   });
 
+  test('com o menu aberto, Tab no último focável volta ao primeiro do cabeçalho', () => {
+    const { container } = render(<SiteHeader result={null} domain="" />);
+    const botao = obterBotaoMenu();
+    const cabecalho = container.querySelector('header') as HTMLElement;
+
+    fireEvent.click(botao);
+    expect(botao).toHaveAttribute('aria-expanded', 'true');
+
+    const focaveis = Array.from(
+      cabecalho.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((el) => !el.closest('[hidden]'));
+    const primeiro = focaveis[0]!;
+    const ultimo = focaveis.at(-1)!;
+    expect(ultimo).toHaveTextContent('GitHub');
+
+    ultimo.focus();
+    expect(document.activeElement).toBe(ultimo);
+
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    document.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(primeiro);
+    expect(botao).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('com o menu aberto, Shift+Tab no primeiro focável vai ao último do cabeçalho', () => {
+    const { container } = render(<SiteHeader result={null} domain="" />);
+    const botao = obterBotaoMenu();
+    const cabecalho = container.querySelector('header') as HTMLElement;
+
+    fireEvent.click(botao);
+
+    const focaveis = Array.from(
+      cabecalho.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((el) => !el.closest('[hidden]'));
+    const primeiro = focaveis[0]!;
+    const ultimo = focaveis.at(-1)!;
+
+    primeiro.focus();
+    const shiftTab = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(shiftTab);
+    expect(shiftTab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(ultimo);
+    expect(botao).toHaveAttribute('aria-expanded', 'true');
+  });
+
   test('fecha ao clicar fora do cabeçalho ou no fundo escurecido', () => {
     const { container } = render(<SiteHeader result={null} domain="" />);
     const botao = obterBotaoMenu();
