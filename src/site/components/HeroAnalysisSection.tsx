@@ -8,6 +8,7 @@ import type { AuditResult, AuditStep, PageSpeedReport, Severity } from '../../li
 import type { AuditPhase } from '../../lib/useAudit';
 import { AnuncioDaAuditoria } from './AnuncioDaAuditoria';
 import { DeviceStatusBar } from './DeviceStatusBar';
+import { ID_CAMPO_DOMINIO } from '../fieldIds';
 import { ID_RESULTADO, ResumoDoTerminal } from './ResumoDoTerminal';
 import { StatusGlyph } from './StatusGlyph';
 import { TempoDaEtapa } from './TempoDaEtapa';
@@ -184,6 +185,7 @@ const AnalysisTerminal: React.FC<AnalysisTerminalProps> = ({
         <span className="lp-prompt-cmd">analisar</span>
         <input
           ref={inputRef}
+          id={ID_CAMPO_DOMINIO}
           className="lp-prompt-input"
           name="dominio"
           value={input}

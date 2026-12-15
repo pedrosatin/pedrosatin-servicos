@@ -498,6 +498,7 @@ describe('HeroAnalysisSection: campo de endereço', () => {
     renderizar('idle');
 
     const campo = screen.getByRole('textbox', { name: 'Endereço do site a analisar' });
+    expect(campo).toHaveAttribute('id', 'analise-dominio');
     expect(campo).toHaveAttribute('name', 'dominio');
     expect(campo).toHaveAttribute('inputmode', 'url');
     expect(campo).toHaveAttribute('autocapitalize', 'off');
