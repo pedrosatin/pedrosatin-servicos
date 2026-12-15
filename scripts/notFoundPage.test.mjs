@@ -5,7 +5,7 @@ const SAMPLE_SHELL = `<!doctype html>
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <title>Publicação, Deploy e Engenharia para Projetos criados com IA | Pedro Satin</title>
+    <title>Publicar app de IA: domínio, banco, deploy | Pedro Satin</title>
     <meta name="description" content="Descrição da home." />
     <link rel="canonical" href="https://servicos.pedrosatin.com/" />
     <meta name="robots" content="index, follow" />

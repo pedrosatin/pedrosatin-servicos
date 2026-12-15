@@ -9,6 +9,9 @@ const BUSINESS_ID = `${SITE_URL}/#servico`;
 
 const SITE_NAME = 'Pedro Satin: Engenharia Web e Deploy para Projetos com IA';
 
+const PAGE_DESCRIPTION =
+  'Coloco no ar apps feitos com IA (Lovable, Cursor, v0, Bolt): domínio próprio, banco, segurança e deploy. Orçamento pelo WhatsApp.';
+
 const DESCRIPTION =
   'Engenharia web e deploy sob demanda para projetos criados com IA (Cursor, Lovable, v0, Bolt). Também crio sites para clínicas, lojas e escritórios sem site ou com site antigo para refazer ou corrigir. Publicação com domínio próprio, correção de bugs, banco de dados, pagamentos e SEO técnico. Sem mensalidade, código 100% seu.';
 
@@ -105,8 +108,8 @@ export const buildStructuredData = (): string =>
         '@type': 'WebPage',
         '@id': PAGE_ID,
         url: `${SITE_URL}/`,
-        name: 'Publicação, Deploy e Engenharia para Projetos criados com IA | Pedro Satin',
-        description: DESCRIPTION,
+        name: 'Publicar app de IA: domínio, banco, deploy | Pedro Satin',
+        description: PAGE_DESCRIPTION,
         inLanguage: 'pt-BR',
         isPartOf: { '@id': SITE_ID },
         about: { '@id': BUSINESS_ID },

@@ -172,7 +172,7 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
               <div className="lp-request-action">
                 <a
                   className="lp-btn lp-btn-solid lp-btn-lg lp-btn-pronto"
-                  href={briefingReady ? briefingWhatsAppUrl(briefing, result) : undefined}
+                  href={briefingWhatsAppUrl(briefing, result)}
                   hidden={!briefingReady}
                   onClick={() => countWhatsAppClick('whatsapp_form_click')}
                   target="_blank"
