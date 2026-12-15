@@ -27,9 +27,6 @@ export const FindingsSection: React.FC<FindingsSectionProps> = ({
     <div className="lp-wrap">
       <RotuloDaSecao id="achados" />
       <h2 className="lp-h2">Achados da análise</h2>
-      <p className="lp-h2-sub">
-        Cada linha traz a medição que a originou. Nada aqui é estimativa.
-      </p>
 
       {result.contentError && (
         <p className="lp-notice">
