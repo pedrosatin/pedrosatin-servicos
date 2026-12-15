@@ -170,21 +170,24 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
             <div className="lp-request-submit">
               <p className="lp-request-note">{TEXTO_NOTA_FORMULARIO}</p>
               <div className="lp-request-action">
-                {briefingReady ? (
-                  <a
-                    className="lp-btn lp-btn-solid lp-btn-lg lp-btn-pronto"
-                    href={briefingWhatsAppUrl(briefing, result)}
-                    onClick={() => countWhatsAppClick('whatsapp_form_click')}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Abrir WhatsApp com esta mensagem
-                  </a>
-                ) : (
-                  <button type="button" className="lp-btn lp-btn-solid lp-btn-lg disabled" disabled>
-                    Preencha nome e necessidade
-                  </button>
-                )}
+                <a
+                  className="lp-btn lp-btn-solid lp-btn-lg lp-btn-pronto"
+                  href={briefingWhatsAppUrl(briefing, result)}
+                  hidden={!briefingReady}
+                  onClick={() => countWhatsAppClick('whatsapp_form_click')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Abrir WhatsApp com esta mensagem
+                </a>
+                <button
+                  type="button"
+                  className="lp-btn lp-btn-solid lp-btn-lg disabled"
+                  hidden={briefingReady}
+                  disabled
+                >
+                  Preencha nome e necessidade
+                </button>
               </div>
             </div>
           </div>

@@ -720,6 +720,7 @@ describe('PageSpeed proxy', () => {
     const response = await worker.fetch(pagespeedRequest(), { PSI_KEY: 'synthetic-test-secret' });
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('application/json');
+    expect(response.headers.get('x-robots-tag')).toBe('noindex');
     const text = await response.text();
     expect(text).toBe(psiBody);
     expect(text).not.toContain('synthetic-test-secret');
