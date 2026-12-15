@@ -114,4 +114,13 @@ describe('Rótulos numerados nas seções da página', () => {
 
     expect(container.querySelector('.lp-section-label')?.textContent).toBe('01 // serviços');
   });
+
+  test('FindingsSection fica sem subtítulo auxiliar sob o h2', () => {
+    const { container } = render(
+      <FindingsSection result={resultadoExemplo} grouped={[]} domain="exemplo.com.br" />,
+    );
+
+    expect(container.querySelector('h2')?.textContent).toBe('Achados da análise');
+    expect(container.querySelector('.lp-h2-sub')).toBeNull();
+  });
 });

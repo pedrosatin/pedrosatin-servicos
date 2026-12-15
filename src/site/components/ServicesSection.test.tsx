@@ -14,6 +14,7 @@ describe('ServicesSection', () => {
 
     const h2 = container.querySelector('h2');
     expect(h2?.textContent).toBe('O que eu resolvo');
+    expect(container.querySelector('.lp-h2-sub')).toBeNull();
   });
 
   test('renders the correct number of service articles based on SERVICES constant', () => {
