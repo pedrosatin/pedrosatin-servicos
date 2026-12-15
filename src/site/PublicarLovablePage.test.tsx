@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { renderToString } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
 import { GUIA_LOVABLE_URL } from '../lib/config';
@@ -13,8 +14,9 @@ import { buildPublicarLovableStructuredData } from '../lib/structuredData';
 import { PublicarLovablePage } from './PublicarLovablePage';
 
 const html = renderToString(<PublicarLovablePage />);
-const semTags = (texto: string) => texto.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
-const texto = semTags(html.replace(/<script[\s\S]*?<\/script>/g, ''));
+const documento = new DOMParser().parseFromString(html, 'text/html');
+documento.querySelectorAll('script').forEach((script) => script.remove());
+const texto = (documento.body.textContent ?? '').replace(/\s+/g, ' ');
 const grafo = (): Array<Record<string, unknown>> =>
   (JSON.parse(buildPublicarLovableStructuredData()) as { '@graph': Array<Record<string, unknown>> })['@graph'];
 
@@ -43,8 +45,8 @@ describe('página Publicar app do Lovable', () => {
 
   test('não carrega script de hidratação nem JavaScript executável', () => {
     expect(html).not.toContain('type="module"');
-    const scripts = [...html.matchAll(/<script\b([^>]*)>/g)].map((m) => m[1]);
-    expect(scripts).toEqual([' type="application/ld+json"']);
+    const scripts = [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('script')];
+    expect(scripts.map((script) => script.type)).toEqual(['application/ld+json']);
   });
 
   test('linka a home, o formulário e o guia do blog', () => {

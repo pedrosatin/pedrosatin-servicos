@@ -3,6 +3,22 @@ import { ROOT_MARKER } from './notFoundPage.mjs';
 const escapeHtml = (value) =>
   value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
+const REMOVIDOS = [
+  /\s*<script\s+type="module"[^>]*><\/script>/g,
+  /\s*<link\s+rel="modulepreload"[^>]*\/?>/g,
+  /\s*<link[^>]*type="application\/json\+oembed"[^>]*\/?>/g,
+  /\s*<noscript>[\s\S]*?<\/noscript>/g,
+];
+
+const removeAteEstabilizar = (html, pattern) => {
+  let atual = html;
+  for (let anterior = ''; anterior !== atual;) {
+    anterior = atual;
+    atual = atual.replace(pattern, '');
+  }
+  return atual;
+};
+
 const contentOf = (attribute, name) =>
   new RegExp(`(<meta\\s+${attribute}="${name}"\\s+content=")[^"]*("\\s*/?>)`);
 
@@ -39,11 +55,8 @@ export function buildStaticPageHtml(shellHtml, meta) {
   for (const [pattern, value] of SWAPS(meta)) {
     html = html.replace(pattern, (_, open, close) => `${open}${escapeHtml(value)}${close}`);
   }
+  for (const pattern of REMOVIDOS) html = removeAteEstabilizar(html, pattern);
   html = html
-    .replace(/\s*<script\s+type="module"[^>]*><\/script>/g, '')
-    .replace(/\s*<link\s+rel="modulepreload"[^>]*\/?>/g, '')
-    .replace(/\s*<link[^>]*type="application\/json\+oembed"[^>]*\/?>/g, '')
-    .replace(/\s*<noscript>[\s\S]*?<\/noscript>/g, '')
     .replace(ROOT_MARKER, () => `<div id="root">${meta.body}</div>`);
   assertValid(html, meta);
   return html;

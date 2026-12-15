@@ -9,7 +9,7 @@ export const URL_PUBLICAR_LOVABLE = `${SITE_URL}${PATH_PUBLICAR_LOVABLE}`;
 export const META_PUBLICAR_LOVABLE = {
   title: 'Publicar app do Lovable: domínio, banco e segurança',
   description:
-    'Publique seu app do Lovable com domínio próprio, banco no Supabase e checklist de segurança. Duas rotas, o que cada uma exige e o valor inicial do serviço.',
+    'Publique seu app do Lovable com domínio próprio, banco no Supabase e checklist de segurança. Duas rotas, o que cada uma exige e o valor inicial.',
   heading: 'Publicar seu app do Lovable com domínio próprio, banco e segurança',
 };
 
