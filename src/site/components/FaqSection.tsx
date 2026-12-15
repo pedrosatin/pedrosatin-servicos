@@ -1,5 +1,5 @@
 import React from 'react';
-import { FAQ_ITEMS } from '../../lib/faq';
+import { FAQ_ITEMS, type FaqItem } from '../../lib/faq';
 import { RotuloDaSecao } from './RotuloDaSecao';
 
 const URL_RE = /(https?:\/\/[^\s]+)/g;
@@ -28,34 +28,31 @@ function paragraphWithLinks(text: string): React.ReactNode[] {
   return nodes;
 }
 
-export const FaqSection: React.FC = () => (
-      <section className="lp-faq" id="faq">
-        <div className="lp-wrap">
-          <RotuloDaSecao id="faq" />
-          <h2 className="lp-h2">Perguntas frequentes</h2>
-          <p className="lp-h2-sub">
-            Respostas diretas para as dúvidas mais comuns.
-          </p>
-          <div className="lp-faq-list">
-            {FAQ_ITEMS.map((item, index) => (
-              <details
-                key={item.q}
-                className="lp-faq-item"
-                name="faq"
-                open={index === 0}
-              >
-                <summary className="lp-faq-button">
-                  <span>{item.q}</span>
-                  <span className="lp-faq-sign" aria-hidden="true" />
-                </summary>
-                <div className="lp-faq-answer">
-                  {item.a.map((paragraph) => (
-                    <p key={paragraph}>{paragraphWithLinks(paragraph)}</p>
-                  ))}
-                </div>
-              </details>
-            ))}
-          </div>
+export const FaqLista: React.FC<{ items: FaqItem[] }> = ({ items }) => (
+  <div className="lp-faq-list">
+    {items.map((item, index) => (
+      <details key={item.q} className="lp-faq-item" name="faq" open={index === 0}>
+        <summary className="lp-faq-button">
+          <span>{item.q}</span>
+          <span className="lp-faq-sign" aria-hidden="true" />
+        </summary>
+        <div className="lp-faq-answer">
+          {item.a.map((paragraph) => (
+            <p key={paragraph}>{paragraphWithLinks(paragraph)}</p>
+          ))}
         </div>
-      </section>
+      </details>
+    ))}
+  </div>
+);
+
+export const FaqSection: React.FC = () => (
+  <section className="lp-faq" id="faq">
+    <div className="lp-wrap">
+      <RotuloDaSecao id="faq" />
+      <h2 className="lp-h2">Perguntas frequentes</h2>
+      <p className="lp-h2-sub">Respostas diretas para as dúvidas mais comuns.</p>
+      <FaqLista items={FAQ_ITEMS} />
+    </div>
+  </section>
 );

@@ -1,5 +1,11 @@
 import { CASE_STUDIES, CONTACT, PROFILE, SITE_URL } from './config';
-import { FAQ_ITEMS } from './faq';
+import { FAQ_ITEMS, type FaqItem } from './faq';
+import {
+  FAQ_PUBLICAR_LOVABLE,
+  META_PUBLICAR_LOVABLE,
+  SERVICO_PUBLICACAO,
+  URL_PUBLICAR_LOVABLE,
+} from './publicarLovable';
 import { SERVICES } from './services';
 
 const SITE_ID = `${SITE_URL}/#site`;
@@ -34,8 +40,8 @@ function buildServicesCatalog(providerId: string) {
   };
 }
 
-function buildFaqEntity() {
-  return FAQ_ITEMS.map((item) => ({
+function buildFaqEntity(items: FaqItem[]) {
+  return items.map((item) => ({
     '@type': 'Question',
     name: item.q,
     acceptedAnswer: { '@type': 'Answer', text: item.a.join(' ') },
@@ -51,41 +57,45 @@ function buildCaseStudiesList() {
   }));
 }
 
+const buildSiteNode = () => ({
+  '@type': 'WebSite',
+  '@id': SITE_ID,
+  url: `${SITE_URL}/`,
+  name: SITE_NAME,
+  inLanguage: 'pt-BR',
+  publisher: { '@id': PERSON_ID },
+});
+
+const buildPersonNode = () => ({
+  '@type': 'Person',
+  '@id': PERSON_ID,
+  name: CONTACT.name,
+  jobTitle: 'Engenheiro de Software e Professor Universitário',
+  url: PROFILE.portfolio,
+  image: `${SITE_URL}${PROFILE.photo}`,
+  knowsAbout: [
+    'Engenharia de software',
+    'Desenvolvimento web',
+    'Deploy de aplicações de IA',
+    'Cursor, v0, Lovable e Bolt.new',
+    'Otimização de desempenho web',
+    'Core Web Vitals',
+    'SEO técnico',
+    'Integração de banco de dados e Supabase',
+    'Integração de pagamentos (Stripe, Asaas)',
+    'Configuração de DNS e domínio próprio',
+    'Tecnologias Emergentes',
+    'Inteligência Artificial',
+  ],
+  sameAs: [PROFILE.linkedin, PROFILE.github, PROFILE.portfolio],
+});
+
 export const buildStructuredData = (): string =>
   JSON.stringify({
     '@context': 'https://schema.org',
     '@graph': [
-      {
-        '@type': 'WebSite',
-        '@id': SITE_ID,
-        url: `${SITE_URL}/`,
-        name: SITE_NAME,
-        inLanguage: 'pt-BR',
-        publisher: { '@id': PERSON_ID },
-      },
-      {
-        '@type': 'Person',
-        '@id': PERSON_ID,
-        name: CONTACT.name,
-        jobTitle: 'Engenheiro de Software e Professor Universitário',
-        url: PROFILE.portfolio,
-        image: `${SITE_URL}${PROFILE.photo}`,
-        knowsAbout: [
-          'Engenharia de software',
-          'Desenvolvimento web',
-          'Deploy de aplicações de IA',
-          'Cursor, v0, Lovable e Bolt.new',
-          'Otimização de desempenho web',
-          'Core Web Vitals',
-          'SEO técnico',
-          'Integração de banco de dados e Supabase',
-          'Integração de pagamentos (Stripe, Asaas)',
-          'Configuração de DNS e domínio próprio',
-          'Tecnologias Emergentes',
-          'Inteligência Artificial',
-        ],
-        sameAs: [PROFILE.linkedin, PROFILE.github, PROFILE.portfolio],
-      },
+      buildSiteNode(),
+      buildPersonNode(),
       {
         '@type': 'ProfessionalService',
         '@id': BUSINESS_ID,
@@ -116,7 +126,7 @@ export const buildStructuredData = (): string =>
         '@type': 'FAQPage',
         '@id': `${SITE_URL}/#perguntas`,
         isPartOf: { '@id': PAGE_ID },
-        mainEntity: buildFaqEntity(),
+        mainEntity: buildFaqEntity(FAQ_ITEMS),
       },
       {
         '@type': 'ItemList',
@@ -126,3 +136,56 @@ export const buildStructuredData = (): string =>
       },
     ],
   }).replace(/</g, '\\u003c');
+
+export const buildPublicarLovableStructuredData = (): string => {
+  const pageId = `${URL_PUBLICAR_LOVABLE}#pagina`;
+  const serviceId = `${URL_PUBLICAR_LOVABLE}#servico`;
+  return JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      buildSiteNode(),
+      buildPersonNode(),
+      {
+        '@type': 'WebPage',
+        '@id': pageId,
+        url: URL_PUBLICAR_LOVABLE,
+        name: META_PUBLICAR_LOVABLE.title,
+        description: META_PUBLICAR_LOVABLE.description,
+        inLanguage: 'pt-BR',
+        isPartOf: { '@id': SITE_ID },
+        about: { '@id': serviceId },
+        breadcrumb: { '@id': `${URL_PUBLICAR_LOVABLE}#trilha` },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        '@id': `${URL_PUBLICAR_LOVABLE}#trilha`,
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Início', item: `${SITE_URL}/` },
+          { '@type': 'ListItem', position: 2, name: 'Publicar app do Lovable', item: URL_PUBLICAR_LOVABLE },
+        ],
+      },
+      {
+        '@type': 'Service',
+        '@id': serviceId,
+        name: SERVICO_PUBLICACAO.title,
+        description: META_PUBLICAR_LOVABLE.description,
+        provider: { '@id': PERSON_ID },
+        areaServed: { '@type': 'Country', name: 'Brasil' },
+        offers: {
+          '@type': 'Offer',
+          priceSpecification: {
+            '@type': 'PriceSpecification',
+            minPrice: SERVICO_PUBLICACAO.precoInicial,
+            priceCurrency: 'BRL',
+          },
+        },
+      },
+      {
+        '@type': 'FAQPage',
+        '@id': `${URL_PUBLICAR_LOVABLE}#perguntas`,
+        isPartOf: { '@id': pageId },
+        mainEntity: buildFaqEntity(FAQ_PUBLICAR_LOVABLE),
+      },
+    ],
+  }).replace(/</g, '\\u003c');
+};
