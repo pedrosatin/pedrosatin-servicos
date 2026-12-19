@@ -41,3 +41,7 @@ https://:projeto.pages.dev/*
 
 /imagens/*
   Cache-Control: public, max-age=86400
+
+# O Markdown da home aponta para a página como original, para não competir com ela na busca.
+/index.md
+  Link: <https://servicos.pedrosatin.com/>; rel="canonical"
