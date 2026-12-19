@@ -20,6 +20,8 @@ export const PROFILE = {
   role: 'Engenheiro de software e professor',
 };
 
+export const GUIA_LOVABLE_URL = `${PROFILE.portfolio}/pt-br/blog/publish-lovable-app-custom-domain/`;
+
 export const AUDIT_ENDPOINT: string =
   import.meta.env.VITE_AUDIT_ENDPOINT ?? 'http://localhost:8787';
 

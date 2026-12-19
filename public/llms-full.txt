@@ -65,7 +65,10 @@ Depende do escopo definido. Publicações com apontamento de domínio próprio e
 ### Com que tipos de tecnologias você trabalha?
 O trabalho abrange principalmente TypeScript e o ecossistema web moderno: React, Next.js, Vite e Node.js no desenvolvimento; Supabase, Firebase e PostgreSQL para persistência; Vercel, Cloudflare, VPS e AWS para infraestrutura e deploy; Stripe, Asaas e Mercado Pago para pagamentos.
 
-## 4. Casos reais
+## 4. Guia: publicar app do Lovable
+Página dedicada em [servicos.pedrosatin.com/publicar-app-lovable](https://servicos.pedrosatin.com/publicar-app-lovable/): domínio próprio no Lovable (plano pago), saída do Lovable para Cloudflare Pages, Vercel ou Netlify, migração do backend para Supabase gerenciado ou auto-hospedado, checklist de segurança (RLS, chaves, Security Advisor, backups, LGPD) e o que fica com o cliente.
+
+## 5. Casos reais
 
 ### Clientes
 - [silvasatin.adv.br](https://silvasatin.adv.br): Site institucional de advocacia em Maringá-PR, com domínio .adv.br próprio e mapa do Google só sob demanda. PageSpeed mobile 100 e LCP 0,8 s (medição de 29/11/2026 pelo analisador de servicos.pedrosatin.com).

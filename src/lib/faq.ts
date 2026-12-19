@@ -1,3 +1,5 @@
+import { GUIA_LOVABLE_URL, SITE_URL } from './config';
+import { PATH_PUBLICAR_LOVABLE } from './publicarLovable';
 import { PRAZO_DEPLOY, PRAZO_RESPOSTA } from './prazos';
 
 export interface FaqItem {
@@ -35,7 +37,8 @@ export const FAQ_ITEMS: FaqItem[] = [
     q: 'Como publicar meu app do Lovable (ou Bolt) com domínio próprio?',
     a: [
       'Você compra o domínio diretamente no Registro.br ou registrador internacional (sem intermediário ou sobretaxa). Eu configuro os apontamentos de DNS, ativo o certificado SSL HTTPS e monto o deploy automático na Vercel, Cloudflare Pages ou AWS.',
-      'Passo a passo documentado (Lovable → GitHub → domínio próprio): https://pedrosatin.com/pt-br/blog/publish-lovable-app-custom-domain/',
+      `Passo a passo documentado (Lovable → GitHub → domínio próprio): ${GUIA_LOVABLE_URL}`,
+      `Duas rotas, banco e segurança antes de ir a produção: ${SITE_URL}${PATH_PUBLICAR_LOVABLE}`,
     ],
   },
   {

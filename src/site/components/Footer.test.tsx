@@ -45,10 +45,10 @@ describe('Footer', () => {
     const links = within(nav).getAllByRole('link');
 
     expect(links.map((link) => link.getAttribute('href'))).toEqual(
-      SECOES_DO_MENU.map((secao) => `#${secao.id}`),
+      [...SECOES_DO_MENU.map((secao) => `#${secao.id}`), '/publicar-app-lovable/'],
     );
     expect(links.map((link) => link.textContent)).toEqual(
-      SECOES_DO_MENU.map((secao) => secao.label),
+      [...SECOES_DO_MENU.map((secao) => secao.label), 'Guia: publicar app do Lovable'],
     );
 
     const orcamentoLink = within(nav).getByRole('link', { name: 'Orçamento' });
@@ -85,5 +85,14 @@ describe('Footer', () => {
 
     const { container: alternado } = render(<Footer fundoAlternado />);
     expect(alternado.querySelector('footer')).toHaveClass('lp-footer', 'is-alt');
+  });
+
+  test('linka o guia Publicar app do Lovable', () => {
+    render(<Footer />);
+
+    expect(screen.getByRole('link', { name: 'Guia: publicar app do Lovable' })).toHaveAttribute(
+      'href',
+      '/publicar-app-lovable/',
+    );
   });
 });
