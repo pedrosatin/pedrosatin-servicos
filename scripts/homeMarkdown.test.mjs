@@ -2,11 +2,11 @@
 import { JSDOM } from 'jsdom';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { render } from '../src/entry-server.tsx';
-import { CASE_STUDIES, CONTACT, DOMAIN_EXTENSIONS, SITE_URL } from '../src/lib/config.ts';
+import { CASE_STUDIES, CONTACT, DOMAIN_EXTENSIONS, PROFILE, SITE_URL } from '../src/lib/config.ts';
 import { FAQ_ITEMS } from '../src/lib/faq.ts';
 import { ETAPAS_DEPOIS, TEXTO_NOTA_FORMULARIO } from '../src/lib/prazos.ts';
 import { NOTA_DOS_PRECOS, SERVICES, textoDoPreco } from '../src/lib/services.ts';
-import { buildHomeMarkdown, SELETORES_SOMENTE_INTERFACE } from './homeMarkdown.mjs';
+import { buildHomeMarkdown } from './homeMarkdown.mjs';
 
 const URL_DA_HOME = `${SITE_URL}/`;
 let html;
@@ -22,19 +22,42 @@ const planificar = (texto) =>
 
 const normalizar = (texto) => texto.replace(/\s+/g, ' ').trim();
 
-function textosVisiveis(corpo) {
-  const { document } = new JSDOM(`<body>${corpo}</body>`).window;
-  const main = document.querySelector('main');
-  for (const no of main.querySelectorAll(SELETORES_SOMENTE_INTERFACE)) no.remove();
-  return [...main.querySelectorAll('h1, h2, h3, h4, p')].map((no) => normalizar(no.textContent)).filter(Boolean);
+const FORA_DO_MARKDOWN = [
+  'form',
+  'button',
+  'script',
+  '[aria-hidden="true"]',
+  '#analise',
+  '.lp-hero-photo',
+  '.lp-service-index',
+  '.lp-flow-num',
+  '.lp-service-cta',
+  '.lp-google-check a',
+  '.lp-request > .lp-wrap > .lp-h2-sub',
+  '.lp-field-step',
+  '.lp-request-action',
+].join(',');
+
+function mainDaPagina() {
+  const main = new JSDOM(html).window.document.querySelector('main');
+  for (const no of main.querySelectorAll(FORA_DO_MARKDOWN)) no.remove();
+  return main;
 }
 
-function posicoesEmOrdem(textos) {
+function textosDaPagina() {
+  const main = mainDaPagina();
+  const nos = main.ownerDocument.createTreeWalker(main, 4);
+  const textos = [];
+  while (nos.nextNode()) textos.push(normalizar(nos.currentNode.data));
+  return textos.filter(Boolean);
+}
+
+function ausentesNaOrdem(textos) {
   let desde = 0;
-  return textos.map((texto) => {
+  return textos.filter((texto) => {
     const posicao = plano.indexOf(texto, desde);
-    if (posicao >= 0) desde = posicao;
-    return posicao;
+    if (posicao >= 0) desde = posicao + texto.length;
+    return posicao < 0;
   });
 }
 
@@ -50,11 +73,11 @@ describe('buildHomeMarkdown sobre o render real da home', () => {
     expect(markdown.match(/^# /gm)).toHaveLength(1);
   });
 
-  test('traz título, corpo e preço de cada serviço, na ordem', () => {
-    const textos = SERVICES.flatMap((s) => [s.title, s.body, `a partir de ${textoDoPreco(s.precoInicial)}`]);
-    const posicoes = posicoesEmOrdem(textos.map(planificar));
-    expect(textos.filter((_, i) => !plano.includes(planificar(textos[i])))).toEqual([]);
-    expect(posicoes).toEqual(posicoes.toSorted((a, b) => a - b));
+  test('traz título, corpo e preço exato de cada serviço na própria seção', () => {
+    const secoes = markdown.split(/\n(?=#{1,4} )/).map((secao) => secao.trim());
+    for (const { title, body, precoInicial } of SERVICES) {
+      expect(secoes).toContain(`### ${title}\n\n${body}\n\na partir de **${textoDoPreco(precoInicial)}**`);
+    }
     expect(markdown).toContain(NOTA_DOS_PRECOS);
   });
 
@@ -94,9 +117,14 @@ describe('buildHomeMarkdown sobre o render real da home', () => {
     expect(markdown).toContain(`(${URL_DA_HOME}#analise)`);
   });
 
-  test('todo título e parágrafo visível das seções mantidas aparece no Markdown', () => {
-    const faltando = textosVisiveis(html).filter((texto) => !plano.includes(texto));
-    expect(faltando).toEqual([]);
+  test('todo texto das seções mantidas aparece no Markdown, na ordem da página', () => {
+    expect(ausentesNaOrdem(textosDaPagina())).toEqual([]);
+  });
+
+  test('todo link externo da página mantém o destino completo', () => {
+    const destinos = [...mainDaPagina().querySelectorAll('a[href^="http"]')].map((link) => link.getAttribute('href'));
+    expect(destinos).toContain(PROFILE.linkedin);
+    for (const destino of destinos) expect(markdown).toMatch(new RegExp(`[(<]${RegExp.escape(destino)}[)>]`));
   });
 
   test('não vaza texto de formulário, botão ou rótulo decorativo', () => {

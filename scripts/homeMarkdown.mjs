@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom';
 import TurndownService from 'turndown';
 
-export const SELETORES_SOMENTE_INTERFACE = [
+const SELETORES_SOMENTE_INTERFACE = [
   'form',
   'input',
   'select',
