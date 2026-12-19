@@ -53,9 +53,10 @@ function lerGrupos(texto) {
   const grupos = [];
   let atual = null;
   for (const linha of texto.split('\n')) {
-    const [, campo, valor] = /^([\w-]+):\s*(.*)$/.exec(linha.trim()) ?? [];
-    if (!campo || campo === 'Sitemap') continue;
-    if (campo === 'User-agent') {
+    const [, nome, valor] = /^([\w-]+)\s*:\s*(.*)$/.exec(linha.replace(/#.*/, '').trim()) ?? [];
+    const campo = nome?.toLowerCase();
+    if (!campo || campo === 'sitemap') continue;
+    if (campo === 'user-agent') {
       if (!atual || atual.regras.length > 0) grupos.push((atual = { agentes: [], regras: [] }));
       atual.agentes.push(valor.toLowerCase());
     } else atual.regras.push(`${campo}: ${valor}`);
@@ -67,7 +68,7 @@ const grupos = lerGrupos(robots);
 const gruposDe = (agente) => grupos.filter((grupo) => grupo.agentes.includes(agente.toLowerCase()));
 
 test.each(BLOQUEADOS)('%s, de treino, fica bloqueado no site inteiro e em um grupo só', (agente) => {
-  expect(gruposDe(agente).map((grupo) => grupo.regras)).toEqual([['Disallow: /']]);
+  expect(gruposDe(agente).map((grupo) => grupo.regras)).toEqual([['disallow: /']]);
 });
 
 test.each(LIBERADOS)('%s, de busca ou a pedido do usuário, segue a regra geral', (agente) => {
@@ -76,7 +77,7 @@ test.each(LIBERADOS)('%s, de busca ou a pedido do usuário, segue a regra geral'
 
 test('a regra geral libera o site, recusa treino e o sitemap é anunciado', () => {
   expect(gruposDe('*').map((grupo) => grupo.regras)).toEqual([
-    ['Content-Signal: search=yes,ai-train=no,use=reference', 'Allow: /'],
+    ['content-signal: search=yes,ai-train=no,use=reference', 'allow: /'],
   ]);
   expect(robots).toContain('\nSitemap: https://servicos.pedrosatin.com/sitemap.xml\n');
 });
