@@ -13,7 +13,8 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260923.1",
+    "@types/node": "^24.19.5",
     "undici": "^8.12.4",
-    "wrangler": "^4.136.3"
+    "wrangler": "^4.172.1"
   }
 }
