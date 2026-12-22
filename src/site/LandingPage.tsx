@@ -50,6 +50,7 @@ export const LandingPage: React.FC = () => {
             result={analise.result}
             error={analise.error}
             avisoRedeSocial={analise.avisoRedeSocial}
+            avisoFormato={analise.avisoFormato}
             domain={analise.domain}
             input={analise.input}
             onInputChange={analise.setInput}

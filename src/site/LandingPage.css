@@ -594,6 +594,10 @@
   border-bottom-color: var(--green);
 }
 
+.lp-prompt-input[aria-invalid='true'] {
+  border-bottom-color: var(--rust);
+}
+
 .lp-prompt-input::placeholder {
   color: var(--ink-faint);
 }

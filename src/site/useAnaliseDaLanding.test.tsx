@@ -161,18 +161,36 @@ describe('useAnaliseDaLanding', () => {
     expect(result.current.desktop.status).toBe('idle');
   });
 
-  test('não mede o computador quando o domínio não é válido', async () => {
+  test('endereço fora do formato avisa no campo, mantém o texto e não inicia a análise', () => {
+    const campo = document.createElement('input');
+    document.body.append(campo);
     const { result } = renderHook(() => useAnaliseDaLanding());
+    result.current.inputRef.current = campo;
 
-    act(() => result.current.runFor('localhost'));
+    act(() => result.current.setInput('abc xyz'));
+    act(() => result.current.submit(evento));
 
-    expect(iniciadas).toEqual(['localhost']);
-    expect(result.current.desktop.status).toBe('idle');
-    await terminar();
-
-    await waitFor(() => expect(result.current.phase).toBe('done'));
+    expect(result.current.avisoFormato).toBe('Confira o endereço. Use o formato exemplo.com.br');
+    expect(result.current.input).toBe('abc xyz');
+    expect(document.activeElement).toBe(campo);
+    expect(iniciadas).toEqual([]);
     expect(sources.fetchPageSpeed).not.toHaveBeenCalled();
     expect(result.current.desktop.status).toBe('idle');
+    campo.remove();
+  });
+
+  test('corrigir o endereço tira o aviso e inicia a análise', async () => {
+    vi.mocked(sources.fetchPageSpeed).mockResolvedValue(pagespeed('desktop'));
+    const { result } = renderHook(() => useAnaliseDaLanding());
+
+    act(() => result.current.setInput('abc xyz'));
+    act(() => result.current.submit(evento));
+    act(() => result.current.setInput('abcxyz.com.br'));
+    act(() => result.current.submit(evento));
+
+    expect(result.current.avisoFormato).toBeNull();
+    expect(iniciadas).toEqual(['abcxyz.com.br']);
+    await terminar();
   });
 
   test('guarda o domínio pedido durante uma análise e o roda ao fim dela', async () => {
@@ -256,13 +274,14 @@ describe('useAnaliseDaLanding', () => {
   });
 
   test('rola o registro da análise até a última linha', async () => {
+    vi.mocked(sources.fetchPageSpeed).mockResolvedValue(pagespeed('desktop'));
     const registro = document.createElement('div');
     vi.spyOn(registro, 'scrollHeight', 'get').mockReturnValue(480);
 
     const { result } = renderHook(() => useAnaliseDaLanding());
     result.current.logRef.current = registro;
 
-    act(() => result.current.runFor('localhost'));
+    act(() => result.current.runFor('exemplo.com.br'));
 
     await waitFor(() => expect(registro.scrollTop).toBe(480));
   });
@@ -333,6 +352,7 @@ describe('useAnaliseDaLanding', () => {
     expect(iniciadas).toEqual([]);
     expect(sources.fetchPageSpeed).not.toHaveBeenCalled();
     expect(result.current.avisoRedeSocial).toBeNull();
+    expect(result.current.avisoFormato).toBe('Confira o endereço. Use o formato exemplo.com.br');
   });
 
   test.each([

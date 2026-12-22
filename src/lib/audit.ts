@@ -6,7 +6,7 @@ import {
   fetchPageSpeed,
   fetchRegistration,
 } from './sources';
-import { avisoDeRedeSocial, isValidDomain, normalizeDomain } from './dominio';
+import { AVISO_DE_FORMATO, avisoDeRedeSocial, isValidDomain, normalizeDomain } from './dominio';
 import { plural } from './format';
 import type { AuditResult, AuditStep, DnsReport, StepId } from './types';
 
@@ -116,7 +116,7 @@ export const runAudit = async (
   const domain = normalizeDomain(rawInput);
   const avisoRedeSocial = avisoDeRedeSocial(rawInput);
   if (avisoRedeSocial) throw new Error(avisoRedeSocial);
-  if (!isValidDomain(domain)) throw new Error('Endereço inválido. Use o formato exemplo.com.br');
+  if (!isValidDomain(domain)) throw new Error(AVISO_DE_FORMATO);
 
   const steps = stepsById(domain);
   const dns = (await runStep(steps.dns, () => fetchDns(domain), describeDns, onStep)).value;

@@ -198,7 +198,7 @@ describe('LandingPage', () => {
     const html = renderToString(<LandingPage />);
 
     expect(html).toMatch(/<output class="lp-sr-only"><\/output>/);
-    expect(html).toMatch(/<p class="lp-error" role="alert"><\/p>/);
+    expect(html).toMatch(/<p id="analise-dominio-aviso" class="lp-error" role="alert"><\/p>/);
 
     const semAnalise = secoesVisiveis({ temComparacao: false, temAchados: false });
     for (const id of semAnalise) {

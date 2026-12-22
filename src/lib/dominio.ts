@@ -13,6 +13,11 @@ export const isValidDomain = (domain: string): boolean =>
   domain.length <= 253 &&
   domain.split('.').every((rotulo) => rotulo.length <= 63);
 
+export const AVISO_DE_FORMATO = 'Confira o endereço. Use o formato exemplo.com.br';
+
+export const avisoDeFormato = (input: string): string | null =>
+  isValidDomain(normalizeDomain(input)) ? null : AVISO_DE_FORMATO;
+
 const REDES_SOCIAIS: Record<string, string> = {
   'instagram.com': 'Instagram',
   'instagr.am': 'Instagram',

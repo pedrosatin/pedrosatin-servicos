@@ -2,9 +2,10 @@ import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { countBySeverity, groupByArea } from '../lib/achados';
 import {
+  AVISO_DE_FORMATO,
+  avisoDeFormato,
   avisoDeRedeSocial,
   decidirSiteParam,
-  isValidDomain,
   normalizeDomain,
 } from '../lib/dominio';
 import { carregarFontes } from '../lib/fonteDaAuditoria';
@@ -17,8 +18,7 @@ export type DesktopMeasurement =
   | { status: 'idle' | 'loading' | 'failed' }
   | { status: 'done'; report: PageSpeedReport };
 
-const medirComputador = (domain: string): Promise<PageSpeedReport> | null => {
-  if (!isValidDomain(domain)) return null;
+const medirComputador = (domain: string): Promise<PageSpeedReport> => {
   const medicao = carregarFontes().then((modulo) =>
     modulo.fetchPageSpeed(domain, 'desktop'),
   );
@@ -54,6 +54,7 @@ const focarCampo = (campo: HTMLInputElement | null): void => {
 const useSiteParamInicial = (
   setInput: (value: string) => void,
   setAvisoRedeSocial: (value: string | null) => void,
+  setAvisoFormato: (value: string | null) => void,
   runRef: React.RefObject<(target: string) => Promise<void>>,
 ): void => {
   useEffect(() => {
@@ -68,6 +69,7 @@ const useSiteParamInicial = (
       }
       if (decisao.tipo === 'invalido') {
         setInput(decisao.entrada);
+        setAvisoFormato(AVISO_DE_FORMATO);
         return;
       }
       setInput(decisao.dominio);
@@ -75,13 +77,14 @@ const useSiteParamInicial = (
     }, 0);
 
     return () => window.clearTimeout(id);
-  }, [runRef, setAvisoRedeSocial, setInput]);
+  }, [runRef, setAvisoFormato, setAvisoRedeSocial, setInput]);
 };
 
 export const useAnaliseDaLanding = () => {
   const [input, setInput] = useState('');
   const [desktop, setDesktop] = useState<DesktopMeasurement>({ status: 'idle' });
   const [avisoRedeSocial, setAvisoRedeSocial] = useState<string | null>(null);
+  const [avisoFormato, setAvisoFormato] = useState<string | null>(null);
 
   const { phase, steps, result, error, domain, start, reset } = useAudit();
   const logRef = useRef<HTMLDivElement>(null);
@@ -102,19 +105,22 @@ export const useAnaliseDaLanding = () => {
     if (!target.trim() || phase === 'running') return;
     setDesktop({ status: 'idle' });
 
-    const aviso = avisoDeRedeSocial(target);
-    setAvisoRedeSocial(aviso);
-    if (aviso) {
+    const redeSocial = avisoDeRedeSocial(target);
+    const formato = redeSocial ? null : avisoDeFormato(target);
+    setAvisoRedeSocial(redeSocial);
+    setAvisoFormato(formato);
+    if (redeSocial || formato) {
       reset();
+      focarCampo(inputRef.current);
       return;
     }
 
     preloadSecoesDaAnalise();
     const medicao = medirComputador(normalizeDomain(target));
-    if (medicao) setDesktop({ status: 'loading' });
+    setDesktop({ status: 'loading' });
 
     const audit = await start(target);
-    if (medicao) await resolverMedicaoComputador(medicao, audit, setDesktop);
+    await resolverMedicaoComputador(medicao, audit, setDesktop);
   };
 
   useEffect(() => {
@@ -128,7 +134,7 @@ export const useAnaliseDaLanding = () => {
     void runRef.current(target);
   }, [phase]);
 
-  useSiteParamInicial(setInput, setAvisoRedeSocial, runRef);
+  useSiteParamInicial(setInput, setAvisoRedeSocial, setAvisoFormato, runRef);
 
   const submit = (event: React.SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -154,7 +160,7 @@ export const useAnaliseDaLanding = () => {
   };
 
   return {
-    phase, steps, result, error, avisoRedeSocial, domain, input, setInput,
+    phase, steps, result, error, avisoRedeSocial, avisoFormato, domain, input, setInput,
     submit, runFor, pularParaAnalise, inputRef, logRef,
     mobile: result?.pagespeed ?? null, desktop, counts, grouped,
   };
