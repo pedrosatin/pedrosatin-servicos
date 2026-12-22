@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { DomainRegistration, ContentReport, PageSpeedReport } from './types';
 import { runAudit } from './audit';
+import * as registro from './registro';
 import * as sources from './sources';
 
 describe('audit', () => {
@@ -83,7 +84,7 @@ describe('audit', () => {
       fetchedAt: new Date().toISOString(),
     };
 
-    vi.spyOn(sources, 'fetchRegistration').mockResolvedValue(mockRegistration);
+    vi.spyOn(registro, 'fetchRegistration').mockResolvedValue(mockRegistration);
     vi.spyOn(sources, 'fetchContent').mockResolvedValue(mockContent);
     vi.spyOn(sources, 'fetchPageSpeed').mockResolvedValue(mockPageSpeed);
   };
@@ -144,7 +145,7 @@ describe('audit', () => {
     const aviso = 'Não foi possível consultar o registro agora.';
     const respondeu = await comRegistro(() => {});
     const indisponivel = await comRegistro(() => {
-      vi.spyOn(sources, 'fetchRegistration').mockRejectedValue(new Error(aviso));
+      vi.spyOn(registro, 'fetchRegistration').mockRejectedValue(new Error(aviso));
     });
 
     expect(indisponivel.onStep).toHaveBeenCalledWith(
