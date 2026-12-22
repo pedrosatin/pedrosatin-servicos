@@ -171,73 +171,53 @@ describe('sources', () => {
       });
     });
 
-    it('devolve found:false em 404 do RDAP', async () => {
-      let chamadas = 0;
-      const fakeFetch: typeof fetch = async () => {
-        chamadas += 1;
-        return respostaHttp(404);
-      };
+    const naoEncontrado = { found: false, registrar: null, expiresAt: null, dnssec: false };
+    const INDISPONIVEL = 'Não foi possível consultar o registro agora.';
+    const respostaDoRegistro = (status: number, redirected: boolean) =>
+      Object.defineProperty(respostaHttp(status), 'redirected', { value: redirected });
 
-      const result = await fetchRegistration('missing.example', depsDeTeste(fakeFetch));
+    it('devolve found:false quando o Registro.br responde 404', async () => {
+      const fakeFetch: typeof fetch = async () => respostaDoRegistro(404, false);
 
-      expect(chamadas).toBe(1);
-      expect(result).toEqual({
-        found: false,
-        registrar: null,
-        registeredAt: null,
-        expiresAt: null,
-        daysToExpire: null,
-        dnssec: false,
-        source: 'rdap.org',
-      });
-    });
-
-    it('devolve found:false quando o fetch falha na rede', async () => {
-      let chamadas = 0;
-      const fakeFetch: typeof fetch = async () => {
-        chamadas += 1;
-        throw new Error('Network failure');
-      };
-
-      const result = await fetchRegistration('example.com', depsDeTeste(fakeFetch));
-
-      expect(chamadas).toBe(1);
-      expect(result).toMatchObject({
-        found: false,
-        source: 'rdap.org',
-      });
-    });
-
-    it('devolve found:false em .br quando o fetch falha na rede', async () => {
-      const fakeFetch: typeof fetch = async () => {
-        throw new Error('Network failure');
-      };
-
-      const result = await fetchRegistration('example.com.br', depsDeTeste(fakeFetch));
-
-      expect(result).toMatchObject({
-        found: false,
+      expect(await fetchRegistration('naoexiste.com.br', depsDeTeste(fakeFetch))).toMatchObject({
+        ...naoEncontrado,
         source: 'registro.br',
       });
     });
 
-    it('devolve found:false quando o JSON do RDAP falha', async () => {
-      let chamadas = 0;
+    it('devolve found:false quando o rdap.org encaminha e o registro responde 404', async () => {
+      const fakeFetch: typeof fetch = async () => respostaDoRegistro(404, true);
+
+      expect(await fetchRegistration('missing.example', depsDeTeste(fakeFetch))).toMatchObject({
+        ...naoEncontrado,
+        source: 'rdap.org',
+      });
+    });
+
+    it('não conclui nada quando o 404 é do próprio rdap.org, que não conhece o registro do TLD', async () => {
+      const fakeFetch: typeof fetch = async () => respostaDoRegistro(404, false);
+
+      await expect(fetchRegistration('t.co', depsDeTeste(fakeFetch))).rejects.toThrow(INDISPONIVEL);
+    });
+
+    it.each([403, 429, 500, 503])('não conclui nada quando o registro responde %i', async (status) => {
+      const fakeFetch: typeof fetch = async () => respostaDoRegistro(status, true);
+
+      await expect(fetchRegistration('example.com', depsDeTeste(fakeFetch))).rejects.toThrow(INDISPONIVEL);
+    });
+
+    it.each(['example.com', 'example.com.br'])('não conclui nada em %s quando a rede falha', async (dominio) => {
       const fakeFetch: typeof fetch = async () => {
-        chamadas += 1;
-        return {
-          ok: true,
-          status: 200,
-          json: async () => {
-            throw new Error('JSON parse error');
-          },
-        } as unknown as Response;
+        throw new TypeError('Failed to fetch');
       };
 
-      const result = await fetchRegistration('example.com', depsDeTeste(fakeFetch));
+      await expect(fetchRegistration(dominio, depsDeTeste(fakeFetch))).rejects.toThrow(INDISPONIVEL);
+    });
 
-      expect(chamadas).toBe(1);
-      expect(result).toMatchObject({ found: false, source: 'rdap.org' });
+    it('não conclui nada quando o corpo não é JSON', async () => {
+      const fakeFetch: typeof fetch = async () => new Response('<html>', { status: 200 });
+
+      await expect(fetchRegistration('example.com', depsDeTeste(fakeFetch))).rejects.toThrow(INDISPONIVEL);
     });
   });
 
@@ -643,11 +623,12 @@ describe('sources', () => {
       );
     });
 
-    it('devolve found: false quando RDAP retorna null, events não-array ou entidade null', async () => {
+    it('não conclui nada quando RDAP retorna null, events não-array ou entidade null', async () => {
       for (const body of [null, { events: {} }, { entities: [null] }]) {
         const fakeFetch: typeof fetch = async () => respostaJson(body);
-        const reg = await fetchRegistration('example.com', depsDeTeste(fakeFetch));
-        expect(reg.found).toBe(false);
+        await expect(fetchRegistration('example.com', depsDeTeste(fakeFetch))).rejects.toThrow(
+          'Não foi possível consultar o registro agora.',
+        );
       }
     });
   });

@@ -149,6 +149,8 @@ export const fetchEmailAuth = async (
 const eventDate = (events: RdapEvent[] | undefined, action: string): string | null =>
   events?.find((e) => e.eventAction.toLowerCase() === action)?.eventDate ?? null;
 
+const REGISTRO_INDISPONIVEL = 'Não foi possível consultar o registro agora.';
+
 export const fetchRegistration = async (
   inputDomain: string,
   deps: SourcesDeps = defaultSourcesDeps,
@@ -171,7 +173,9 @@ export const fetchRegistration = async (
     const response = await deps.fetch(`${base}/domain/${encodeURIComponent(domain)}`, {
       headers: { accept: 'application/rdap+json' },
     });
-    if (!response.ok) return notFound;
+    const registroRespondeu = isBr || response.redirected;
+    if (response.status === 404 && registroRespondeu) return notFound;
+    if (!response.ok) throw new Error(REGISTRO_INDISPONIVEL);
 
     const data = parseRdapDomain(await response.json());
     const expiresAt = eventDate(data.events, 'expiration');
@@ -189,7 +193,7 @@ export const fetchRegistration = async (
       source,
     };
   } catch {
-    return notFound;
+    throw new Error(REGISTRO_INDISPONIVEL);
   }
 };
 
