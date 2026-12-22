@@ -4,8 +4,8 @@ import {
   fetchDns,
   fetchEmailAuth,
   fetchPageSpeed,
-  fetchRegistration,
 } from './sources';
+import { fetchRegistration } from './registro';
 import { AVISO_DE_FORMATO, avisoDeRedeSocial, isValidDomain, normalizeDomain } from './dominio';
 import { plural } from './format';
 import type { AuditResult, AuditStep, DnsReport, StepId } from './types';

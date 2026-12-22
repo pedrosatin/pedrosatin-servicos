@@ -6,15 +6,11 @@ import {
   parseAuditReport,
   parseDmarcPolicy,
   parseDohAnswers,
-  parseRdapDomain,
-  vcardName,
   type DohAnswer,
-  type RdapEvent,
 } from './sourceGuards';
 import type {
   ContentReport,
   DnsReport,
-  DomainRegistration,
   EmailAuthReport,
   PageSpeedReport,
 } from './types';
@@ -144,53 +140,6 @@ export const fetchEmailAuth = async (
     dmarc,
     dmarcPolicy: parseDmarcPolicy(policy),
   };
-};
-
-const eventDate = (events: RdapEvent[] | undefined, action: string): string | null =>
-  events?.find((e) => e.eventAction.toLowerCase() === action)?.eventDate ?? null;
-
-export const fetchRegistration = async (
-  inputDomain: string,
-  deps: SourcesDeps = defaultSourcesDeps,
-): Promise<DomainRegistration> => {
-  const domain = getApexDomain(inputDomain);
-  const isBr = domain.endsWith('.br');
-  const source = isBr ? 'registro.br' : 'rdap.org';
-  const base = isBr ? 'https://rdap.registro.br' : 'https://rdap.org';
-  const notFound: DomainRegistration = {
-    found: false,
-    registrar: null,
-    registeredAt: null,
-    expiresAt: null,
-    daysToExpire: null,
-    dnssec: false,
-    source,
-  };
-
-  try {
-    const response = await deps.fetch(`${base}/domain/${encodeURIComponent(domain)}`, {
-      headers: { accept: 'application/rdap+json' },
-    });
-    if (!response.ok) return notFound;
-
-    const data = parseRdapDomain(await response.json());
-    const expiresAt = eventDate(data.events, 'expiration');
-    const registrar = data.entities?.find((e) => e.roles?.includes('registrar'));
-
-    return {
-      found: true,
-      registrar: isBr ? 'Registro.br (NIC.br)' : vcardName(registrar),
-      registeredAt: eventDate(data.events, 'registration'),
-      expiresAt,
-      daysToExpire: expiresAt
-        ? Math.round((new Date(expiresAt).getTime() - Date.now()) / 86_400_000)
-        : null,
-      dnssec: data.secureDNS?.delegationSigned === true,
-      source,
-    };
-  } catch {
-    return notFound;
-  }
 };
 
 const MENSAGEM_LIMITE_DO_WORKER =

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { DomainRegistration, ContentReport, PageSpeedReport } from './types';
 import { runAudit } from './audit';
+import * as registro from './registro';
 import * as sources from './sources';
 
 describe('audit', () => {
@@ -83,7 +84,7 @@ describe('audit', () => {
       fetchedAt: new Date().toISOString(),
     };
 
-    vi.spyOn(sources, 'fetchRegistration').mockResolvedValue(mockRegistration);
+    vi.spyOn(registro, 'fetchRegistration').mockResolvedValue(mockRegistration);
     vi.spyOn(sources, 'fetchContent').mockResolvedValue(mockContent);
     vi.spyOn(sources, 'fetchPageSpeed').mockResolvedValue(mockPageSpeed);
   };
@@ -114,6 +115,46 @@ describe('audit', () => {
     expect(onStep).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'dns', status: 'done', detail: `${esperado} · sem MX` }),
     );
+  });
+
+  const comRegistro = async (preparar: () => void) => {
+    vi.spyOn(sources, 'fetchDns').mockResolvedValue({ resolves: true, a: ['192.0.2.1'], mx: [], txt: [], hosting: null });
+    vi.spyOn(sources, 'fetchEmailAuth').mockResolvedValue({
+      hasMx: false,
+      mxProvider: null,
+      spf: null,
+      dmarc: null,
+      dmarcPolicy: null,
+    });
+    mockResolvedValues();
+    preparar();
+    const onStep = vi.fn();
+    const result = await runAudit('example.com', { onStep });
+    return { result, onStep };
+  };
+
+  it('diz que o domínio não consta só quando o registro respondeu que não existe', async () => {
+    const { onStep } = await comRegistro(() => {});
+
+    expect(onStep).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'registro', status: 'done', detail: 'Domínio não consta como registrado.' }),
+    );
+  });
+
+  it('consulta de registro indisponível falha a etapa sem mudar achados nem nota', async () => {
+    const aviso = 'Não foi possível consultar o registro agora.';
+    const respondeu = await comRegistro(() => {});
+    const indisponivel = await comRegistro(() => {
+      vi.spyOn(registro, 'fetchRegistration').mockRejectedValue(new Error(aviso));
+    });
+
+    expect(indisponivel.onStep).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'registro', status: 'failed', detail: aviso }),
+    );
+    expect(indisponivel.result.registration).toBeNull();
+    expect(indisponivel.result.findings).toEqual(respondeu.result.findings);
+    expect(indisponivel.result.verdict).toEqual(respondeu.result.verdict);
+    expect(indisponivel.result.verdict.kind).toBe('scored');
   });
 
   it('should handle Error instances in runStep catch block', async () => {

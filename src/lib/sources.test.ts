@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   fetchDns,
-  fetchRegistration,
   fetchEmailAuth,
   fetchPageSpeed,
   fetchContent,
@@ -86,158 +85,6 @@ describe('sources', () => {
       await expect(fetchDns('example.com', depsDeTeste(fakeFetch))).rejects.toThrow(
         /Falha na consulta DNS \([A-Z]+\)./,
       );
-    });
-  });
-
-  describe('fetchRegistration', () => {
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it('consulta RDAP via fetch injetado e monta o registro .com', async () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date('2024-05-15T12:00:00Z'));
-
-      const urls: string[] = [];
-      const fakeFetch: typeof fetch = async (input, init) => {
-        urls.push(String(input));
-        expect(init?.headers).toEqual({ accept: 'application/rdap+json' });
-        return respostaJson({
-          ldhName: 'EXAMPLE.COM',
-          events: [
-            { eventAction: 'registration', eventDate: '2000-01-01T12:00:00Z' },
-            { eventAction: 'expiration', eventDate: '2025-01-01T12:00:00Z' },
-            { eventAction: 'last changed', eventDate: '2023-01-01T12:00:00Z' },
-          ],
-          entities: [
-            {
-              roles: ['registrar'],
-              vcardArray: [
-                'vcard',
-                [
-                  ['version', {}, 'text', '4.0'],
-                  ['fn', {}, 'text', 'Mock Registrar, Inc.'],
-                ],
-              ],
-            },
-          ],
-          status: ['clientTransferProhibited'],
-          nameservers: [{ ldhName: 'NS1.EXAMPLE.COM' }, { ldhName: 'NS2.EXAMPLE.COM' }],
-          secureDNS: { delegationSigned: true },
-        });
-      };
-
-      const result = await fetchRegistration('example.com', depsDeTeste(fakeFetch));
-
-      expect(urls).toEqual(['https://rdap.org/domain/example.com']);
-      expect(result).toEqual({
-        found: true,
-        registrar: 'Mock Registrar, Inc.',
-        registeredAt: '2000-01-01T12:00:00Z',
-        expiresAt: '2025-01-01T12:00:00Z',
-        daysToExpire: 231,
-        dnssec: true,
-        source: 'rdap.org',
-      });
-    });
-
-    it('usa registro.br em .br e preenche o registrador padrão', async () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date('2024-05-15T12:00:00Z'));
-
-      const urls: string[] = [];
-      const fakeFetch: typeof fetch = async (input) => {
-        urls.push(String(input));
-        return respostaJson({
-          ldhName: 'example.com.br',
-          events: [
-            { eventAction: 'registration', eventDate: '2010-01-01T12:00:00Z' },
-            { eventAction: 'expiration', eventDate: '2024-06-15T12:00:00Z' },
-          ],
-        });
-      };
-
-      const result = await fetchRegistration('sub.example.com.br', depsDeTeste(fakeFetch));
-
-      expect(urls).toEqual(['https://rdap.registro.br/domain/example.com.br']);
-      expect(result).toEqual({
-        found: true,
-        registrar: 'Registro.br (NIC.br)',
-        registeredAt: '2010-01-01T12:00:00Z',
-        expiresAt: '2024-06-15T12:00:00Z',
-        daysToExpire: 31,
-        dnssec: false,
-        source: 'registro.br',
-      });
-    });
-
-    it('devolve found:false em 404 do RDAP', async () => {
-      let chamadas = 0;
-      const fakeFetch: typeof fetch = async () => {
-        chamadas += 1;
-        return respostaHttp(404);
-      };
-
-      const result = await fetchRegistration('missing.example', depsDeTeste(fakeFetch));
-
-      expect(chamadas).toBe(1);
-      expect(result).toEqual({
-        found: false,
-        registrar: null,
-        registeredAt: null,
-        expiresAt: null,
-        daysToExpire: null,
-        dnssec: false,
-        source: 'rdap.org',
-      });
-    });
-
-    it('devolve found:false quando o fetch falha na rede', async () => {
-      let chamadas = 0;
-      const fakeFetch: typeof fetch = async () => {
-        chamadas += 1;
-        throw new Error('Network failure');
-      };
-
-      const result = await fetchRegistration('example.com', depsDeTeste(fakeFetch));
-
-      expect(chamadas).toBe(1);
-      expect(result).toMatchObject({
-        found: false,
-        source: 'rdap.org',
-      });
-    });
-
-    it('devolve found:false em .br quando o fetch falha na rede', async () => {
-      const fakeFetch: typeof fetch = async () => {
-        throw new Error('Network failure');
-      };
-
-      const result = await fetchRegistration('example.com.br', depsDeTeste(fakeFetch));
-
-      expect(result).toMatchObject({
-        found: false,
-        source: 'registro.br',
-      });
-    });
-
-    it('devolve found:false quando o JSON do RDAP falha', async () => {
-      let chamadas = 0;
-      const fakeFetch: typeof fetch = async () => {
-        chamadas += 1;
-        return {
-          ok: true,
-          status: 200,
-          json: async () => {
-            throw new Error('JSON parse error');
-          },
-        } as unknown as Response;
-      };
-
-      const result = await fetchRegistration('example.com', depsDeTeste(fakeFetch));
-
-      expect(chamadas).toBe(1);
-      expect(result).toMatchObject({ found: false, source: 'rdap.org' });
     });
   });
 
@@ -634,21 +481,13 @@ describe('sources', () => {
     });
   });
 
-  describe('respostas malformadas em DNS e RDAP', () => {
+  describe('respostas malformadas em DNS', () => {
     it('rejeita fetchDns quando o corpo DoH é null', async () => {
       const fakeFetch: typeof fetch = async () => respostaJson(null);
 
       await expect(fetchDns('example.com', depsDeTeste(fakeFetch))).rejects.toThrow(
         'Resposta DNS inválida.',
       );
-    });
-
-    it('devolve found: false quando RDAP retorna null, events não-array ou entidade null', async () => {
-      for (const body of [null, { events: {} }, { entities: [null] }]) {
-        const fakeFetch: typeof fetch = async () => respostaJson(body);
-        const reg = await fetchRegistration('example.com', depsDeTeste(fakeFetch));
-        expect(reg.found).toBe(false);
-      }
     });
   });
 
