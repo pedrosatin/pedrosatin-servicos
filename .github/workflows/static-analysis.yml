@@ -46,6 +46,7 @@ jobs:
           npm --prefix worker ci
 
       - name: Install Qlty CLI
+        id: qlty
         uses: ./.github/actions/qlty
 
       - name: Oxlint
@@ -62,6 +63,23 @@ jobs:
         run: npm run lint:smells -- "origin/$BASE_REF"
         env:
           BASE_REF: ${{ github.base_ref }}
+
+      - name: Show loosened rules
+        if: ${{ !cancelled() && steps.qlty.outcome == 'success' }}
+        uses: pedrosatin/.github/rule-changes@6c4352be55f1a0a1732c3338e2f94e8bc706c94a # v1.0.0
+        with:
+          base: origin/${{ github.base_ref }}
+          checker: |
+            .github/workflows/static-analysis.yml
+            .github/actions/qlty/action.yml
+            scripts/check-comments.mjs
+            scripts/gitBase.mjs
+            scripts/oxlintNewDiagnostics.mjs
+            scripts/qltyNewSmells.mjs
+          recheck: |
+            .oxlintrc.json: npm run lint:ci -- "$BASE"
+            knip.json: npm run lint:dead-code
+            .qlty/qlty.toml: npm run lint:smells -- "$BASE"
 
   report:
     name: Full report
