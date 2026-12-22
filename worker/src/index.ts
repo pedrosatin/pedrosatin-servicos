@@ -78,6 +78,7 @@ const json = (data: unknown, status: number, headers: Record<string, string>): R
     status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
+      'x-robots-tag': 'noindex',
       ...(status >= 400 ? { 'cache-control': 'no-store' } : {}),
       ...headers,
     },
@@ -569,7 +570,12 @@ const pageSpeedUnavailable = (status: number, headers: Record<string, string>): 
 
 const pageSpeedResponse = (body: string, headers: Record<string, string>): Response => new Response(body, {
   status: 200,
-  headers: { 'content-type': 'application/json; charset=utf-8', ...headers, 'cache-control': 'no-store' },
+  headers: {
+    'content-type': 'application/json; charset=utf-8',
+    'x-robots-tag': 'noindex',
+    ...headers,
+    'cache-control': 'no-store',
+  },
 });
 
 const fetchPageSpeed = (target: URL, strategy: string, env: Env): Promise<Response> => {

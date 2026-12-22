@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
 const CONSULTA_CELULAR = '(max-width: 56.25em)';
+const SELETOR_FOCAVEL =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const liberarRolagemDoCorpo = (): void => {
   document.body.style.overflow = '';
@@ -8,6 +10,44 @@ const liberarRolagemDoCorpo = (): void => {
 
 const travarRolagemDoCorpo = (): void => {
   document.body.style.overflow = 'hidden';
+};
+
+const elementoVisivel = (elemento: HTMLElement): boolean => {
+  if (elemento.closest('[hidden]')) return false;
+  const estilo = window.getComputedStyle(elemento);
+  return estilo.display !== 'none' && estilo.visibility !== 'hidden';
+};
+
+const listarFocaveis = (raiz: HTMLElement): HTMLElement[] =>
+  Array.from(raiz.querySelectorAll<HTMLElement>(SELETOR_FOCAVEL)).filter(elementoVisivel);
+
+const manterFocoNoMenu = (
+  evento: KeyboardEvent,
+  cabecalhoRef: RefObject<HTMLElement | null>,
+): void => {
+  if (evento.key !== 'Tab') return;
+  const cabecalho = cabecalhoRef.current;
+  if (!cabecalho) return;
+
+  const focaveis = listarFocaveis(cabecalho);
+  const primeiro = focaveis[0];
+  const ultimo = focaveis[focaveis.length - 1];
+  if (!primeiro || !ultimo) return;
+
+  const ativo = document.activeElement;
+
+  if (evento.shiftKey) {
+    if (ativo === primeiro || !(ativo instanceof Node) || !cabecalho.contains(ativo)) {
+      evento.preventDefault();
+      ultimo.focus();
+    }
+    return;
+  }
+
+  if (ativo === ultimo || !(ativo instanceof Node) || !cabecalho.contains(ativo)) {
+    evento.preventDefault();
+    primeiro.focus();
+  }
 };
 
 const registrarEventosDoMenu = (
@@ -18,9 +58,12 @@ const registrarEventosDoMenu = (
   travarRolagemDoCorpo();
 
   const aoPressionarTecla = (evento: KeyboardEvent): void => {
-    if (evento.key !== 'Escape') return;
-    fechar();
-    botaoRef.current?.focus();
+    if (evento.key === 'Escape') {
+      fechar();
+      botaoRef.current?.focus();
+      return;
+    }
+    manterFocoNoMenu(evento, cabecalhoRef);
   };
 
   const aoInteragirFora = (evento: Event): void => {

@@ -33,3 +33,14 @@ test('o que o noscript promete sai no HTML pré-renderizado', () => {
   expect(html).toContain('04 // condições');
   expect(html).toContain('https://wa.me/');
 });
+
+test('title e description cabem no snippet e o espelho pages.dev sai do índice', async () => {
+  const html = await readFile(indexHtml, 'utf8');
+  const title = html.match(/<title>([^<]+)<\/title>/)[1];
+  const description = html.match(/<meta\s+name="description"\s+content="([^"]+)"/)[1];
+  expect(title.length).toBeLessThanOrEqual(60);
+  expect(description.length).toBeLessThanOrEqual(155);
+
+  const headers = await readFile(new URL('../public/_headers', import.meta.url), 'utf8');
+  expect(headers).toMatch(/^https:\/\/:projeto\.pages\.dev\/\*\n\s+X-Robots-Tag: noindex$/m);
+});

@@ -53,13 +53,22 @@ describe('buildStructuredData', () => {
     expect(types).toContain('ItemList');
   });
 
-  it.each(['ProfessionalService', 'WebPage'])('inclui a oferta para negócios sem site ou com site antigo em %s', (tipo) => {
+  it('inclui a oferta para negócios sem site ou com site antigo no ProfessionalService', () => {
     const data = parseStructuredData();
-    const node = data['@graph'].find((item) => item['@type'] === tipo);
+    const node = data['@graph'].find((item) => item['@type'] === 'ProfessionalService');
 
     expect(node?.description).toContain('projetos criados com IA (Cursor, Lovable, v0, Bolt)');
     expect(node?.description).toContain(
       'Também crio sites para clínicas, lojas e escritórios sem site ou com site antigo para refazer ou corrigir.',
+    );
+  });
+
+  it('usa no WebPage a mesma description da meta tag', () => {
+    const data = parseStructuredData();
+    const node = data['@graph'].find((item) => item['@type'] === 'WebPage');
+
+    expect(node?.description).toBe(
+      'Coloco no ar apps feitos com IA (Lovable, Cursor, v0, Bolt): domínio próprio, banco, segurança e deploy. Orçamento pelo WhatsApp.',
     );
   });
 

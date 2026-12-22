@@ -380,6 +380,7 @@ describe('audit handler', () => {
     ];
     expect(cases.map(([, response]) => response.status)).toEqual([404, 405, 400, 403]);
     for (const [name, response] of cases) expect(response.headers.get('cache-control'), name).toBe('no-store');
+    for (const [name, response] of cases) expect(response.headers.get('x-robots-tag'), name).toBe('noindex');
   });
 
   it('answers a failed audit and a rate limit with no-store', async () => {
@@ -719,6 +720,7 @@ describe('PageSpeed proxy', () => {
     const response = await worker.fetch(pagespeedRequest(), { PSI_KEY: 'synthetic-test-secret' });
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('application/json');
+    expect(response.headers.get('x-robots-tag')).toBe('noindex');
     const text = await response.text();
     expect(text).toBe(psiBody);
     expect(text).not.toContain('synthetic-test-secret');
