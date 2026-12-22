@@ -1,11 +1,34 @@
 import React from 'react';
 import { CONTACT, PROFILE } from '../../lib/config';
+import { PATH_PUBLICAR_LOVABLE } from '../../lib/publicarLovable';
 import { contatoWhatsAppUrl } from '../../lib/message';
 import { SECOES_DO_MENU } from '../secoesDoMenu';
 
 interface FooterProps {
   fundoAlternado?: boolean;
 }
+
+const NavDoRodape: React.FC = () => (
+  <nav aria-label="Seções do rodapé">
+    <ul className="lp-footer-nav-list">
+      {SECOES_DO_MENU.map((secao) => (
+        <li key={secao.id}>
+          <a
+            className={secao.destaque ? 'lp-footer-nav-link is-featured' : 'lp-footer-nav-link'}
+            href={`#${secao.id}`}
+          >
+            {secao.label}
+          </a>
+        </li>
+      ))}
+      <li>
+        <a className="lp-footer-nav-link" href={PATH_PUBLICAR_LOVABLE}>
+          Guia: publicar app do Lovable
+        </a>
+      </li>
+    </ul>
+  </nav>
+);
 
 export const Footer: React.FC<FooterProps> = ({ fundoAlternado = false }) => (
   <footer className={fundoAlternado ? 'lp-footer is-alt' : 'lp-footer'}>
@@ -34,22 +57,7 @@ export const Footer: React.FC<FooterProps> = ({ fundoAlternado = false }) => (
 
         <div className="lp-footer-block">
           <h2 className="lp-footer-heading">Seções</h2>
-          <nav aria-label="Seções do rodapé">
-            <ul className="lp-footer-nav-list">
-              {SECOES_DO_MENU.map((secao) => (
-                <li key={secao.id}>
-                  <a
-                    className={
-                      secao.destaque ? 'lp-footer-nav-link is-featured' : 'lp-footer-nav-link'
-                    }
-                    href={`#${secao.id}`}
-                  >
-                    {secao.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <NavDoRodape />
         </div>
       </div>
 

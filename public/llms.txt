@@ -18,6 +18,9 @@ Pedro Satin é engenheiro de software e professor universitário no Paraná, Bra
 - Performance e Core Web Vitals: Redução do bundle JavaScript, eliminação de scripts bloqueantes, renderização estática/SSG e pontuação alta no PageSpeed Insights. A partir de R$ 900.
 - SEO técnico: Estruturação de HTML semântico, metadados Open Graph, sitemap.xml e dados estruturados Schema.org JSON-LD para indexação no Google, Bing e motores generativos. A partir de R$ 900.
 
+## Guias
+- [Publicar seu app do Lovable com domínio próprio, banco e segurança](https://servicos.pedrosatin.com/publicar-app-lovable/): duas rotas (ficar no Lovable com domínio próprio, ou hospedar fora na Cloudflare Pages, Vercel ou Netlify, com a migração do banco para o Supabase como decisão separada), checklist de segurança e o que fica com o cliente.
+
 ## Modelo de trabalho
 - Cobrança por escopo fechado, sem mensalidade obrigatória e sem fidelidade. Os valores acima são o ponto de partida de cada serviço, e o total sai no orçamento.
 - Domínio e hospedagem ficam à parte, pagos pelo cliente nas contas dele.

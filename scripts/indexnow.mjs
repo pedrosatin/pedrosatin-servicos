@@ -1,7 +1,7 @@
 
 const KEY = 'd7a5e84f691c49b5894b910e3090881b';
 const HOST = 'servicos.pedrosatin.com';
-const URLS = [`https://${HOST}/`];
+const URLS = [`https://${HOST}/`, `https://${HOST}/publicar-app-lovable/`];
 
 const payload = {
   host: HOST,
