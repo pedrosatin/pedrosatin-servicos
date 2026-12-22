@@ -37,6 +37,19 @@ describe('página Publicar app do Lovable', () => {
     expect(texto).toContain('LGPD');
   });
 
+  test('o tutorial do blog cobre a hospedagem da Rota 2, sem o banco', () => {
+    const proximoPasso = (documento.querySelector('#proximo-passo')?.textContent ?? '').replace(/\s+/g, ' ');
+    expect(proximoPasso).toContain('cobre a hospedagem da Rota 2, sem a migração do banco');
+    expect(proximoPasso).not.toContain('Rota 1');
+  });
+
+  test('o custo entra na comparação e a troca de hospedagem não promete levar o banco', () => {
+    const rota2 = (documento.querySelector('#rota-2')?.textContent ?? '').replace(/\s+/g, ' ');
+    expect(rota2).toContain('no Lovable o domínio próprio exige plano pago');
+    expect(rota2).toContain('Trocar a hospedagem não leva o banco junto');
+    expect(texto).toContain('A migração do banco não está incluída');
+  });
+
   test('os valores iniciais e a nota de preços vêm de services.ts', () => {
     expect(texto).toContain(`a partir de ${textoDoPreco(SERVICO_PUBLICACAO.precoInicial)}`);
     expect(texto).toContain(`a partir de ${textoDoPreco(SERVICO_BANCO.precoInicial)}`);

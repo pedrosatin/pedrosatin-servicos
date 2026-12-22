@@ -66,7 +66,7 @@ Depende do escopo definido. Publicações com apontamento de domínio próprio e
 O trabalho abrange principalmente TypeScript e o ecossistema web moderno: React, Next.js, Vite e Node.js no desenvolvimento; Supabase, Firebase e PostgreSQL para persistência; Vercel, Cloudflare, VPS e AWS para infraestrutura e deploy; Stripe, Asaas e Mercado Pago para pagamentos.
 
 ## 4. Guia: publicar app do Lovable
-Página dedicada em [servicos.pedrosatin.com/publicar-app-lovable](https://servicos.pedrosatin.com/publicar-app-lovable/): domínio próprio no Lovable (plano pago), saída do Lovable para Cloudflare Pages, Vercel ou Netlify, migração do backend para Supabase gerenciado ou auto-hospedado, checklist de segurança (RLS, chaves, Security Advisor, backups, LGPD) e o que fica com o cliente.
+Página dedicada em [servicos.pedrosatin.com/publicar-app-lovable](https://servicos.pedrosatin.com/publicar-app-lovable/): domínio próprio no Lovable (plano pago), saída do Lovable para Cloudflare Pages, Vercel ou Netlify, migração do backend para Supabase gerenciado ou auto-hospedado (decisão separada: trocar a hospedagem não leva o banco junto), checklist de segurança (RLS, chaves, Security Advisor, backups, LGPD) e o que fica com o cliente.
 
 ## 5. Casos reais
 

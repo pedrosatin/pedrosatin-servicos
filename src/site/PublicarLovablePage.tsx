@@ -60,10 +60,10 @@ const Hero: React.FC = () => (
       <h1 className="lp-title">{META_PUBLICAR_LOVABLE.heading}</h1>
       <p className="lp-lede">
         O caminho mais curto é ficar no Lovable: publicar o projeto, conectar o domínio em um
-        plano pago e ajustar o DNS. Sair do Lovable só compensa quando você precisa de pipeline
-        de deploy próprio, de uma exigência de conformidade ou do banco numa conta sua. Abaixo
-        estão as duas rotas, o que muda em cada uma, um checklist de segurança e o que eu faço
-        por você.
+        plano pago e ajustar o DNS. Compare com a saída do Lovable quando quiser usar o domínio
+        próprio sem depender do plano pago, ou quando precisar de pipeline de deploy próprio, de
+        uma regra de conformidade ou do banco numa conta sua. Abaixo estão as duas rotas, o que
+        muda em cada uma, um checklist de segurança e o que eu faço por você.
       </p>
     </div>
   </section>
@@ -102,7 +102,14 @@ const Rota2: React.FC = () => (
       <p>
         Faz sentido com pipeline de deploy próprio, regra de conformidade ou de residência de
         dados, política de hospedagem da empresa ou o desejo de ter o banco numa conta Supabase
-        sua. São duas decisões separadas, e dá para tomar só a primeira.
+        sua. O custo também entra na conta: no Lovable o domínio próprio exige plano pago, e fora
+        dele dá para usar o plano gratuito da hospedagem. Confira os limites antes, porque o
+        gratuito da Vercel, por exemplo, é só para projeto pessoal não comercial, e o backend
+        embutido continua consumindo créditos do Lovable enquanto o banco estiver lá.
+      </p>
+      <p>
+        Trocar a hospedagem não leva o banco junto. São duas decisões separadas, e dá para tomar
+        só a primeira.
       </p>
       <h3>Passo 1: código e hospedagem do front-end</h3>
       <p>
@@ -112,8 +119,8 @@ const Rota2: React.FC = () => (
         código de servidor e precisam de uma hospedagem que rode essa parte, e o build detecta
         Vercel, Netlify e Cloudflare Pages sem configuração. Defina as variáveis de ambiente,
         inclua a nova URL nos redirecionamentos de login e teste em um endereço temporário antes
-        de apontar o domínio. Nesse arranjo o app continua usando o backend embutido do Lovable,
-        arranjo que a documentação chama de híbrido.
+        de apontar o domínio. O banco, o login e os arquivos continuam no backend embutido do
+        Lovable, e o app publicado fora segue acessando esse backend.
       </p>
       <h3>Passo 2: o backend não vem no repositório</h3>
       <p>
@@ -213,7 +220,7 @@ const ProximoPasso: React.FC = () => (
         <a href={URL_GUIA_BLOG} rel="noopener noreferrer">
           passo a passo no blog (Lovable, GitHub e domínio próprio)
         </a>{' '}
-        cobre a Rota 1.
+        cobre a hospedagem da Rota 2, sem a migração do banco.
       </p>
       <div className="lp-guia-acoes">
         <a className="lp-btn lp-btn-solid lp-btn-lg" href="/#atendimento">

@@ -72,7 +72,7 @@ export const SERVICO_PUBLICACAO = servico(NEEDS.publicar);
 export const SERVICO_BANCO = servico(NEEDS.integrar);
 
 export const TEXTO_PRECOS_PUBLICAR_LOVABLE = {
-  publicacao: `${SERVICO_PUBLICACAO.title}: a partir de ${textoDoPreco(SERVICO_PUBLICACAO.precoInicial)}.`,
+  publicacao: `${SERVICO_PUBLICACAO.title}: a partir de ${textoDoPreco(SERVICO_PUBLICACAO.precoInicial)}. A migração do banco não está incluída.`,
   banco: `Migração do banco para uma conta Supabase sua: o ponto de partida é o do serviço "${SERVICO_BANCO.title}", a partir de ${textoDoPreco(SERVICO_BANCO.precoInicial)}.`,
   nota: NOTA_DOS_PRECOS,
   prazo: `Publicação com domínio próprio: ${PRAZO_DEPLOY}. O primeiro retorno sai em ${PRAZO_RESPOSTA}.`,
