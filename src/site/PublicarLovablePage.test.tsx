@@ -85,12 +85,14 @@ describe('página Publicar app do Lovable', () => {
 
   test('o Service do JSON-LD usa o preço inicial de services.ts e o mesmo provedor da home', () => {
     const servico = grafo().find((no) => no['@type'] === 'Service') as {
+      description: string;
       offers: { priceSpecification: { minPrice: number } };
       provider: { '@id': string };
     };
     const pessoa = grafo().find((no) => no['@type'] === 'Person');
 
     expect(servico.offers.priceSpecification.minPrice).toBe(SERVICO_PUBLICACAO.precoInicial);
+    expect(servico.description).toBe(SERVICO_PUBLICACAO.short);
     expect(servico.provider['@id']).toBe(pessoa?.['@id']);
   });
 });

@@ -33,7 +33,7 @@ export const FAQ_PUBLICAR_LOVABLE: FaqItem[] = [
   {
     q: 'Preciso de plano pago no Lovable para usar domínio próprio?',
     a: [
-      'Precisa. Publicar em um endereço lovable.app é grátis em todos os planos, mas o domínio personalizado só existe nos planos pagos.',
+      'Para conectar o domínio dentro do Lovable, na Rota 1, precisa: publicar em um endereço lovable.app é grátis em todos os planos, mas o domínio personalizado só existe nos planos pagos. Na Rota 2, o domínio é ligado na hospedagem de fora, e a sincronização com o GitHub que leva o código até ela existe em todos os planos.',
     ],
   },
   {

@@ -171,7 +171,7 @@ export const buildPublicarLovableStructuredData = (): string => {
         '@type': 'Service',
         '@id': serviceId,
         name: SERVICO_PUBLICACAO.title,
-        description: META_PUBLICAR_LOVABLE.description,
+        description: SERVICO_PUBLICACAO.short,
         provider: { '@id': PERSON_ID },
         areaServed: { '@type': 'Country', name: 'Brasil' },
         offers: {
