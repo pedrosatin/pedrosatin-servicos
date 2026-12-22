@@ -91,10 +91,10 @@ describe('HeroAnalysisSection: anúncios para leitor de tela', () => {
   });
 
   test('põe o erro na região de alerta e deixa o status vazio', () => {
-    renderizar('error', null, 'Endereço inválido. Use o formato exemplo.com.br');
+    renderizar('error', null, 'Não foi possível concluir a análise.');
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Endereço inválido. Use o formato exemplo.com.br',
+      'Não foi possível concluir a análise.',
     );
     expect(screen.getByRole('status')).toHaveTextContent(/^$/);
   });
@@ -146,6 +146,56 @@ describe('HeroAnalysisSection: terminal', () => {
     const { container } = renderizar('running', null, null, { domain: dominio });
 
     expect(container.querySelector('.lp-terminal-title')).toHaveAttribute('title', dominio);
+  });
+});
+
+describe('HeroAnalysisSection: problema no endereço ou na análise', () => {
+  const aviso = 'Confira o endereço. Use o formato exemplo.com.br';
+  const campo = () => screen.getByRole('textbox', { name: 'Endereço do site a analisar' });
+
+  test('o aviso de formato fica logo abaixo do campo, ligado a ele, sem etapas nem "pronta"', () => {
+    const { container } = renderizar('idle', null, null, {
+      avisoFormato: aviso,
+      domain: '',
+      input: 'abc xyz',
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(aviso);
+    expect(container.querySelector('.lp-prompt')?.nextElementSibling).toBe(screen.getByRole('alert'));
+    expect(campo()).toHaveValue('abc xyz');
+    expect(campo()).toBeInvalid();
+    expect(campo()).toHaveAccessibleDescription(aviso);
+    expect(container.querySelector('.lp-log')).toBeNull();
+    expect(container.querySelector('.lp-terminal-meta')).toHaveTextContent('confira o endereço');
+  });
+
+  test('perfil de rede social também marca o campo', () => {
+    const { container } = renderizar('idle', null, null, { avisoRedeSocial: 'Esse endereço é de um perfil.' });
+
+    expect(campo()).toBeInvalid();
+    expect(container.querySelector('.lp-terminal-meta')).toHaveTextContent('confira o endereço');
+  });
+
+  test('sem aviso, o campo não é marcado como inválido', () => {
+    const { container } = renderizar('idle');
+
+    expect(campo()).toBeValid();
+    expect(campo()).not.toHaveAttribute('aria-describedby');
+    expect(container.querySelector('.lp-terminal-meta')).toHaveTextContent('pronta');
+  });
+
+  test('falha de rede preserva as etapas reais e não culpa o endereço', () => {
+    const { container } = renderizar('error', null, 'Não foi possível concluir a análise.', {
+      steps: [
+        { id: 'dns', label: 'DNS', command: 'dig exemplo.com.br', status: 'done', detail: '1 registro A', durationMs: 8 },
+        { id: 'conteudo', label: 'HTML', command: 'curl exemplo.com.br', status: 'failed', detail: 'sem resposta', durationMs: 900 },
+      ],
+    });
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível concluir a análise.');
+    expect(campo()).toBeValid();
+    expect(container.querySelector('.lp-terminal-meta')).toHaveTextContent('interrompida');
   });
 });
 
@@ -578,11 +628,11 @@ describe('HeroAnalysisSection: aviso de perfil de rede social', () => {
   });
 
   test('o aviso tem prioridade sobre uma mensagem de erro antiga', () => {
-    renderizar('error', null, 'Endereço inválido. Use o formato exemplo.com.br', {
+    renderizar('error', null, 'Não foi possível concluir a análise.', {
       avisoRedeSocial: aviso,
     });
 
-    expect(screen.getByRole('alert')).not.toHaveTextContent('Endereço inválido');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Não foi possível');
     expect(screen.getByRole('alert')).toHaveTextContent(aviso);
   });
 });

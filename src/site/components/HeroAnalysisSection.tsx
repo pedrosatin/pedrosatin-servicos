@@ -8,7 +8,7 @@ import type { AuditResult, AuditStep, PageSpeedReport, Severity } from '../../li
 import type { AuditPhase } from '../../lib/useAudit';
 import { AnuncioDaAuditoria } from './AnuncioDaAuditoria';
 import { DeviceStatusBar } from './DeviceStatusBar';
-import { ID_CAMPO_DOMINIO } from '../fieldIds';
+import { ID_AVISO_DOMINIO, ID_CAMPO_DOMINIO } from '../fieldIds';
 import { ID_RESULTADO, ResumoDoTerminal } from './ResumoDoTerminal';
 import { StatusGlyph } from './StatusGlyph';
 import { TempoDaEtapa } from './TempoDaEtapa';
@@ -24,7 +24,7 @@ const ROTULO_DA_FASE: Record<AuditPhase, string> = {
   idle: 'pronta',
   running: 'em andamento',
   done: 'concluída',
-  error: 'pronta',
+  error: 'interrompida',
 };
 
 const ORDEM_DAS_CONTAGENS: Severity[] = ['critical', 'warning', 'info', 'good'];
@@ -106,6 +106,7 @@ interface AnalysisTerminalProps {
   result: AuditResult | null;
   error: string | null;
   avisoRedeSocial: string | null;
+  avisoFormato: string | null;
   domain: string;
   input: string;
   onInputChange: (value: string) => void;
@@ -152,12 +153,32 @@ const TerminalOutput: React.FC<{
   </div>
 );
 
+const AvisoDoTerminal: React.FC<{ avisoRedeSocial: string | null; mensagem: string | null }> = ({
+  avisoRedeSocial,
+  mensagem,
+}) => (
+  <p id={ID_AVISO_DOMINIO} className="lp-error" role="alert">
+    {avisoRedeSocial ? (
+      <>
+        {avisoRedeSocial} Ainda não tem site?{' '}
+        <a href={semSiteWhatsAppUrl()} target="_blank" rel="noopener noreferrer">
+          Fale comigo no WhatsApp
+        </a>
+        .
+      </>
+    ) : (
+      mensagem
+    )}
+  </p>
+);
+
 const AnalysisTerminal: React.FC<AnalysisTerminalProps> = ({
   phase,
   steps,
   result,
   error,
   avisoRedeSocial,
+  avisoFormato,
   domain,
   input,
   onInputChange,
@@ -165,74 +186,67 @@ const AnalysisTerminal: React.FC<AnalysisTerminalProps> = ({
   onAnalyze,
   inputRef,
   logRef,
-}) => (
-  <div className="lp-terminal">
-    <div className="lp-terminal-bar">
-      <div className="lp-terminal-dots" aria-hidden="true">
-        <span />
-        <span />
-        <span />
+}) => {
+  const enderecoRecusado = Boolean(avisoRedeSocial ?? avisoFormato);
+  return (
+    <div className="lp-terminal">
+      <div className="lp-terminal-bar">
+        <div className="lp-terminal-dots" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+        <span className="lp-terminal-title" title={domain || undefined}>
+          análise{domain ? `: ${domain}` : ''}
+        </span>
+        <span className="lp-terminal-meta">{enderecoRecusado ? 'confira o endereço' : ROTULO_DA_FASE[phase]}</span>
       </div>
-      <span className="lp-terminal-title" title={domain || undefined}>
-        análise{domain ? `: ${domain}` : ''}
-      </span>
-      <span className="lp-terminal-meta">{ROTULO_DA_FASE[phase]}</span>
-    </div>
 
-    <div className="lp-terminal-body">
-      <form className="lp-prompt" onSubmit={onSubmit}>
-        <span className="lp-prompt-sign">$</span>
-        <span className="lp-prompt-cmd">analisar</span>
-        <input
-          ref={inputRef}
-          id={ID_CAMPO_DOMINIO}
-          className="lp-prompt-input"
-          name="dominio"
-          value={input}
-          onChange={(event) => onInputChange(event.target.value)}
-          placeholder="seusite.com.br"
-          inputMode="url"
-          autoCapitalize="off"
-          autoCorrect="off"
-          spellCheck={false}
-          autoComplete="off"
-          enterKeyHint="go"
-          disabled={phase === 'running'}
-          aria-label="Endereço do site a analisar"
-        />
-        <button type="submit" className="lp-prompt-run" disabled={phase === 'running' || !input.trim()}>
-          <span hidden={phase === 'running'}>analisar</span>
-          <span hidden={phase !== 'running'}>analisando</span>
-        </button>
-      </form>
+      <div className="lp-terminal-body">
+        <form className="lp-prompt" onSubmit={onSubmit}>
+          <span className="lp-prompt-sign">$</span>
+          <span className="lp-prompt-cmd">analisar</span>
+          <input
+            ref={inputRef}
+            id={ID_CAMPO_DOMINIO}
+            className="lp-prompt-input"
+            name="dominio"
+            value={input}
+            onChange={(event) => onInputChange(event.target.value)}
+            placeholder="seusite.com.br"
+            inputMode="url"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            autoComplete="off"
+            enterKeyHint="go"
+            disabled={phase === 'running'}
+            aria-label="Endereço do site a analisar"
+            aria-invalid={enderecoRecusado || undefined}
+            aria-describedby={enderecoRecusado ? ID_AVISO_DOMINIO : undefined}
+          />
+          <button type="submit" className="lp-prompt-run" disabled={phase === 'running' || !input.trim()}>
+            <span hidden={phase === 'running'}>analisar</span>
+            <span hidden={phase !== 'running'}>analisando</span>
+          </button>
+        </form>
 
-      <TerminalOutput phase={phase} steps={steps} onAnalyze={onAnalyze} logRef={logRef} />
+        <AvisoDoTerminal avisoRedeSocial={avisoRedeSocial} mensagem={avisoFormato ?? error} />
 
-      {phase === 'running' && (
-        <p className="lp-waiting">
-          A medição do Google costuma levar de 15 a 40 segundos. Ela abre o site em um
-          aparelho simulado e consulta o histórico de visitantes reais.
-        </p>
-      )}
+        <TerminalOutput phase={phase} steps={steps} onAnalyze={onAnalyze} logRef={logRef} />
 
-      <ResumoDoTerminal phase={phase} result={result} />
-
-      <p className="lp-error" role="alert">
-        {avisoRedeSocial ? (
-          <>
-            {avisoRedeSocial} Ainda não tem site?{' '}
-            <a href={semSiteWhatsAppUrl()} target="_blank" rel="noopener noreferrer">
-              Fale comigo no WhatsApp
-            </a>
-            .
-          </>
-        ) : (
-          error
+        {phase === 'running' && (
+          <p className="lp-waiting">
+            A medição do Google costuma levar de 15 a 40 segundos. Ela abre o site em um
+            aparelho simulado e consulta o histórico de visitantes reais.
+          </p>
         )}
-      </p>
+
+        <ResumoDoTerminal phase={phase} result={result} />
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const DevicePreview: React.FC<{
   phase: AuditPhase;
@@ -313,6 +327,7 @@ interface HeroAnalysisSectionProps {
   result: AuditResult | null;
   error: string | null;
   avisoRedeSocial?: string | null;
+  avisoFormato?: string | null;
   domain: string;
   input: string;
   onInputChange: (value: string) => void;
@@ -331,6 +346,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
   result,
   error,
   avisoRedeSocial = null,
+  avisoFormato = null,
   domain,
   input,
   onInputChange,
@@ -354,6 +370,7 @@ export const HeroAnalysisSection: React.FC<HeroAnalysisSectionProps> = ({
           result={result}
           error={error}
           avisoRedeSocial={avisoRedeSocial}
+          avisoFormato={avisoFormato}
           domain={domain}
           input={input}
           onInputChange={onInputChange}
