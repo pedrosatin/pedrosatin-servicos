@@ -24,8 +24,7 @@ const decodeEntities = (value: string): string => {
 const stringEncoder = new TextEncoder();
 const stringDecoder = new TextDecoder();
 
-const detach = (value: string): string =>
-  value.length === 0 ? '' : stringDecoder.decode(stringEncoder.encode(value));
+const detach = (value: string): string => stringDecoder.decode(stringEncoder.encode(value));
 
 const clean = (value: string | null | undefined): string | null => {
   if (!value) return null;
