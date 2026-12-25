@@ -2666,7 +2666,6 @@
     padding: 0.7rem 0.95rem;
   }
 
-  .lp-statusbar-sep,
   .lp-statusbar-item:not(:first-child) {
     display: none;
   }
