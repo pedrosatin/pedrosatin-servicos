@@ -23,12 +23,12 @@ describe('ServicesSection', () => {
     expect(articles).toHaveLength(SERVICES.length);
   });
 
-  test('renders article content correctly with padded index', () => {
+  test('o cartão começa pelo título, sem número', () => {
     const { container } = render(<ServicesSection onQueroResolver={vi.fn()} />);
     const articles = container.querySelectorAll('article');
 
     const firstArticle = articles[0];
-    expect(firstArticle?.querySelector('.lp-service-index')?.textContent).toBe('01');
+    expect(firstArticle?.firstElementChild?.tagName).toBe('H3');
     expect(firstArticle?.querySelector('h3')?.textContent).toBe(SERVICES[0]?.title);
     expect(firstArticle?.querySelector('p')?.textContent).toBe(SERVICES[0]?.body);
   });

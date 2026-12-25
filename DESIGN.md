@@ -95,8 +95,21 @@ Regras de motion, toque e texto da landing (`src/site/`). Cada regra traz o porq
   <!-- 2026-12-01: ux-licoes-trinca, ticket 09: "decisão do operador, 2026-11-14: manter o rótulo 'Computador' em todos os tamanhos e corrigir no celular só com `letter-spacing` e padding. Nada de trocar o texto por 'PC' ou 'Desktop'"; STATUS, 2026-11-21: "ux-09 aprovado com colunas de 74 px e gap de 0.4rem, mantendo o rótulo 'Computador'" -->
   <!-- 2026-12-02: resposta do operador por Q&A ao item S4 da #249: fica só o motivo de layout, sem motivo de texto -->
 
+- **Sem rótulo acima do título, numeração decorativa ("01", "01 //"), caixa alta nem "/", "·" ou "|" entre rótulos. Número só em sequência real: os passos do orçamento, as etapas do atendimento e o caminho até o Google.** Check: `TituloDaSecao.test.tsx` e `landingCss.test.mjs`.
+  Why: o rótulo repetia o título logo abaixo, e esses enfeites são marca de página gerada por IA.
+  <!-- 2026-12-24: pedido do operador: aplicar o post deslop-ui; resposta por Q&A: remover o rótulo `NN // palavra`, que ele tinha pedido em 2026-11-14 -->
+- **Fonte monoespaçada só no terminal da análise, em comando, endereço de site e extensão de domínio, e na marca "ps".**
+  Why: em rótulo, preço, telefone e botão ela é enfeite.
+  <!-- 2026-12-24: pedido do operador: aplicar o post deslop-ui -->
+
 ## Layout
 
+- **Caixa dentro de caixa não leva borda, e nenhuma caixa tem lateral ou topo colorido. A gravidade do achado aparece só no selo.** Check: `landingCss.test.mjs`.
+  Why: borda aninhada e faixa colorida pesam na tela sem informar nada que o selo já não diga.
+  <!-- 2026-12-24: pedido do operador: aplicar o post deslop-ui -->
+- **O reset de margem do parágrafo fica em `:where(.lp) p`, sem especificidade de classe.** Check: `landingCss.test.mjs`.
+  Why: `.lp p` vencia a margem de cada classe, e os subtítulos ficavam colados nos títulos em produção.
+  <!-- 2026-12-24: medido em produção: `.lp-h2-sub` com `margin-top` de 0 px, contra 0.7rem no CSS -->
 - **Texto que vem de dado (domínio, comando do log, evidência de achado, legenda da captura) quebra com `overflow-wrap: anywhere` dentro de um pai flexível com `min-width: 0`. O título da barra do terminal trunca com reticências e leva o domínio completo em `title`, e o estado ("em andamento", "concluída") não encolhe. Nenhuma tela rola na horizontal a 320 px.**
   Why: com um domínio longo a 320 px, o corpo do terminal tinha "435 px de conteúdo em 270" e o documento chegava a 532 px.
   <!-- 2026-12-01: spec do polimento, Dados extremos (ticket 04): "O título da barra do terminal trunca no fim com reticências e leva o domínio completo em `title`; o estado [...] não encolhe. Os comandos do log, a legenda da captura e a evidência dos achados quebram com `overflow-wrap: anywhere`"; PR #243, relatório do break-ui, itens 1 a 5 -->

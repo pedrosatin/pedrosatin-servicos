@@ -1,4 +1,4 @@
-import { rotuloDaSecao, secoesVisiveis } from '../site/secoesDaPagina';
+import { tituloDaSecao, secoesVisiveis } from '../site/secoesDaPagina';
 
 const IDS_DO_HERO = ['topo', 'analise'] as const;
 
@@ -11,10 +11,10 @@ export function faltasNoSsr(html: string): string[] {
   const permanentes = secoesVisiveis({ temComparacao: false, temAchados: false });
   let desde = 0;
   for (const id of permanentes) {
-    const rotulo = rotuloDaSecao(id, permanentes);
-    const posicao = html.indexOf(`>${rotulo}<`, desde);
+    const titulo = tituloDaSecao(id);
+    const posicao = html.indexOf(`>${titulo}<`, desde);
     if (posicao === -1) {
-      faltas.push(`rótulo ${rotulo}`);
+      faltas.push(`título ${titulo}`);
       continue;
     }
     desde = posicao;

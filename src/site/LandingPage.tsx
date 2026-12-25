@@ -16,7 +16,6 @@ import { ServicesSection } from './components/ServicesSection';
 import { SiteHeader } from './components/SiteHeader';
 import { TermsSection } from './components/TermsSection';
 import { WorkSection } from './components/WorkSection';
-import { SecoesVisiveisContext } from './SecoesVisiveisContext';
 import { secoesVisiveis } from './secoesDaPagina';
 import { useAnaliseDaLanding } from './useAnaliseDaLanding';
 import { useBriefing } from './useBriefing';
@@ -42,50 +41,48 @@ export const LandingPage: React.FC = () => {
 
       <SiteHeader phase={analise.phase} result={analise.result} domain={analise.domain} />
 
-      <SecoesVisiveisContext.Provider value={visiveis}>
-        <main className="lp-main">
-          <HeroAnalysisSection
-            phase={analise.phase}
-            steps={analise.steps}
-            result={analise.result}
-            error={analise.error}
-            avisoRedeSocial={analise.avisoRedeSocial}
-            avisoFormato={analise.avisoFormato}
-            domain={analise.domain}
-            input={analise.input}
-            onInputChange={analise.setInput}
-            onSubmit={analise.submit}
-            onAnalyze={analise.runFor}
-            inputRef={analise.inputRef}
-            logRef={analise.logRef}
-            mobile={analise.mobile}
-            deviceTime={deviceTime}
-            counts={analise.counts}
-          />
+      <main className="lp-main">
+        <HeroAnalysisSection
+          phase={analise.phase}
+          steps={analise.steps}
+          result={analise.result}
+          error={analise.error}
+          avisoRedeSocial={analise.avisoRedeSocial}
+          avisoFormato={analise.avisoFormato}
+          domain={analise.domain}
+          input={analise.input}
+          onInputChange={analise.setInput}
+          onSubmit={analise.submit}
+          onAnalyze={analise.runFor}
+          inputRef={analise.inputRef}
+          logRef={analise.logRef}
+          mobile={analise.mobile}
+          deviceTime={deviceTime}
+          counts={analise.counts}
+        />
 
-          {analise.mobile && (
-            <LazySection>
-              <CompareSection mobile={analise.mobile} desktop={analise.desktop} result={analise.result} />
-            </LazySection>
-          )}
+        {analise.mobile && (
+          <LazySection>
+            <CompareSection mobile={analise.mobile} desktop={analise.desktop} result={analise.result} />
+          </LazySection>
+        )}
 
-          {analise.result && (
-            <LazySection>
-              <FindingsSection result={analise.result} grouped={analise.grouped} domain={analise.domain} />
-            </LazySection>
-          )}
+        {analise.result && (
+          <LazySection>
+            <FindingsSection result={analise.result} grouped={analise.grouped} domain={analise.domain} />
+          </LazySection>
+        )}
 
-          <ServicesSection onQueroResolver={escolherNecessidade} />
-          <GoogleSection domainToConsult={analise.result?.domain ?? analise.domain ?? 'pedrosatin.com'} />
-          <DomainSection domain={analise.result?.domain} registration={analise.result?.registration ?? null} />
-          <TermsSection />
-          <AboutSection />
-          <WorkSection onAnalyze={analise.runFor} />
-          <RequestSection briefing={briefing} onChange={setBriefing} result={analise.result} />
-          <FaqSection />
-          <CtaSection result={analise.result} domain={analise.domain} />
-        </main>
-      </SecoesVisiveisContext.Provider>
+        <ServicesSection onQueroResolver={escolherNecessidade} />
+        <GoogleSection domainToConsult={analise.result?.domain ?? analise.domain ?? 'pedrosatin.com'} />
+        <DomainSection domain={analise.result?.domain} registration={analise.result?.registration ?? null} />
+        <TermsSection />
+        <AboutSection />
+        <WorkSection onAnalyze={analise.runFor} />
+        <RequestSection briefing={briefing} onChange={setBriefing} result={analise.result} />
+        <FaqSection />
+        <CtaSection result={analise.result} domain={analise.domain} />
+      </main>
 
       <Footer fundoAlternado={rodapeAlternado} />
 

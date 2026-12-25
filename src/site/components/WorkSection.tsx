@@ -1,6 +1,6 @@
 import React from 'react';
 import { CASE_STUDIES, CASE_STUDY_GROUPS } from '../../lib/config';
-import { RotuloDaSecao } from './RotuloDaSecao';
+import { TituloDaSecao } from './TituloDaSecao';
 
 interface WorkSectionProps {
   onAnalyze: (domain: string) => void;
@@ -9,8 +9,7 @@ interface WorkSectionProps {
 export const WorkSection: React.FC<WorkSectionProps> = ({ onAnalyze }) => (
   <section className="lp-work" id="trabalhos">
     <div className="lp-wrap">
-      <RotuloDaSecao id="trabalhos" />
-      <h2 className="lp-h2">Sites no ar</h2>
+      <TituloDaSecao id="trabalhos" />
       <p className="lp-h2-sub">
         Clientes e projetos próprios em produção. Teste qualquer um na ferramenta de auditoria e
         compare com o seu.

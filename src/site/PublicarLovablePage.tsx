@@ -56,7 +56,6 @@ const Rodape: React.FC = () => (
 const Hero: React.FC = () => (
   <section className="lp-hero">
     <div className="lp-wrap lp-guia-texto">
-      <p className="lp-eyebrow">Lovable, domínio, banco e segurança</p>
       <h1 className="lp-title">{META_PUBLICAR_LOVABLE.heading}</h1>
       <p className="lp-lede">
         O caminho mais curto é ficar no Lovable: publicar o projeto, conectar o domínio em um

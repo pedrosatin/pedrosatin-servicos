@@ -49,7 +49,6 @@ const TelaDoAparelho: React.FC<{ phase: AuditPhase; mobile: PageSpeedReport | nu
   return (
     <div className="lp-device-idle">
       <p>A captura do seu site aparece aqui</p>
-      <span>gerada pelo Google num celular simulado</span>
     </div>
   );
 };
@@ -57,7 +56,6 @@ const TelaDoAparelho: React.FC<{ phase: AuditPhase; mobile: PageSpeedReport | nu
 const HeroIntro: React.FC = () => (
   <div className="lp-hero-top">
     <div className="lp-hero-intro">
-      <p className="lp-eyebrow">Engenharia web para projetos de IA</p>
       <h1 className="lp-title">
         Você criou no Cursor, Lovable ou v0.
         <span className="lp-title-dim"> Eu coloco em produção.</span>
@@ -263,10 +261,7 @@ const DevicePreview: React.FC<{
     </div>
     <p className="lp-device-caption">
       {result ? (
-        <>
-          {result.domain}
-          {mobile && <> · {new Date(mobile.fetchedAt).toLocaleTimeString('pt-BR')}</>}
-        </>
+        result.domain
       ) : (
         'É esta a versão que o Google usa para posicionar o site'
       )}

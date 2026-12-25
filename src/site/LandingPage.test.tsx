@@ -9,7 +9,7 @@ import * as useAudit from '../lib/useAudit';
 import type { AuditResult, AuditStep, PageSpeedReport } from '../lib/types';
 import type { AuditPhase } from '../lib/useAudit';
 import { SERVICES } from '../lib/services';
-import { rotuloDaSecao, secoesVisiveis, type IdSecaoDaPagina } from './secoesDaPagina';
+import { tituloDaSecao, secoesVisiveis, type IdSecaoDaPagina } from './secoesDaPagina';
 
 vi.mock('../lib/sources', () => ({
   fetchPageSpeed: vi.fn(),
@@ -86,31 +86,15 @@ const executarAnalise = (dominio: string): void => {
   fireEvent.click(button);
 };
 
-const verificarRotulosEmSequencia = (
+const verificarTitulosEmSequencia = (
   container: HTMLElement,
   esperado: readonly IdSecaoDaPagina[],
   rodapeAlternado: boolean,
 ): void => {
   const secoes = Array.from(container.querySelectorAll('main > section:not(.lp-hero)'));
-  const rotulos = Array.from(container.querySelectorAll('main .lp-section-label'));
-  const esperados = esperado.map((id) => rotuloDaSecao(id, esperado));
+  const titulos = secoes.map((secao) => secao.querySelector('h2')?.textContent);
 
-  expect(secoes).toHaveLength(esperado.length);
-  expect(rotulos).toHaveLength(secoes.length);
-  expect(rotulos.map((el) => el.textContent)).toEqual(esperados);
-
-  secoes.forEach((secao, indice) => {
-    const rotulo = secao.querySelector('.lp-section-label');
-    const h2 = secao.querySelector('h2');
-    const numero = String(indice + 1).padStart(2, '0');
-
-    expect(h2).not.toBeNull();
-    expect(rotulo).not.toBeNull();
-    expect(rotulo).toHaveAttribute('aria-hidden', 'true');
-    expect(rotulo?.nextElementSibling).toBe(h2);
-    expect(rotulo?.textContent).toMatch(/^\d{2} \/\/ [a-zà-ú]+$/);
-    expect(rotulo?.textContent?.startsWith(`${numero} // `)).toBe(true);
-  });
+  expect(titulos).toEqual(esperado.map((id) => tituloDaSecao(id)));
 
   const footer = container.querySelector('footer.lp-footer');
   expect(footer).not.toBeNull();
@@ -194,7 +178,7 @@ describe('LandingPage', () => {
     await waitFor(() => expect(ponto()).not.toHaveClass('is-running'));
   });
 
-  test('o HTML pré-renderizado já traz as regiões de status e de alerta, vazias, e os 9 rótulos iniciais', () => {
+  test('o HTML pré-renderizado já traz as regiões de status e de alerta, vazias, e os 9 títulos iniciais', () => {
     const html = renderToString(<LandingPage />);
 
     expect(html).toMatch(/<output class="lp-sr-only"><\/output>/);
@@ -202,10 +186,10 @@ describe('LandingPage', () => {
 
     const semAnalise = secoesVisiveis({ temComparacao: false, temAchados: false });
     for (const id of semAnalise) {
-      expect(html).toContain(rotuloDaSecao(id, semAnalise));
+      expect(html).toContain(`>${tituloDaSecao(id)}<`);
     }
-    expect(html).not.toContain('comparação');
-    expect(html).not.toContain('01 // achados');
+    expect(html).not.toContain(tituloDaSecao('comparacao'));
+    expect(html).not.toContain(tituloDaSecao('achados'));
   });
 
   test.each(SERVICES.map((service) => [service.title, service.need]))(
@@ -240,16 +224,16 @@ describe('LandingPage', () => {
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('sem análise, exibe 9 rótulos em sequência sem lacuna e rodapé sem is-alt', () => {
+  test('sem análise, exibe as 9 seções na ordem da lista e rodapé sem is-alt', () => {
     vi.spyOn(useAudit, 'useAudit').mockImplementation(useMockAudit);
     const { container } = render(<LandingPage />);
 
     const esperado = secoesVisiveis({ temComparacao: false, temAchados: false });
     expect(esperado).toHaveLength(9);
-    verificarRotulosEmSequencia(container, esperado, false);
+    verificarTitulosEmSequencia(container, esperado, false);
   });
 
-  test('após análise completa, numera CompareSection, FindingsSection e as 9 fixas de 01 a 11', async () => {
+  test('após análise completa, mostra CompareSection e FindingsSection antes das 9 fixas', async () => {
     vi.mocked(sources.fetchPageSpeed).mockResolvedValue(criarPageSpeed('desktop'));
     vi.spyOn(useAudit, 'useAudit').mockImplementation(criarMockAudit(true));
 
@@ -265,10 +249,10 @@ describe('LandingPage', () => {
     );
 
     const esperado = secoesVisiveis({ temComparacao: true, temAchados: true });
-    verificarRotulosEmSequencia(container, esperado, false);
+    verificarTitulosEmSequencia(container, esperado, false);
   }, 15_000);
 
-  test('após análise sem PageSpeed de celular, numera FindingsSection e as 9 fixas de 01 a 10 com rodapé alternado', async () => {
+  test('após análise sem PageSpeed de celular, mostra FindingsSection antes das 9 fixas, com rodapé alternado', async () => {
     vi.mocked(sources.fetchPageSpeed).mockRejectedValue(new Error('Falha simulada'));
     vi.spyOn(useAudit, 'useAudit').mockImplementation(criarMockAudit(false));
 
@@ -287,6 +271,6 @@ describe('LandingPage', () => {
     ).not.toBeInTheDocument();
 
     const esperado = secoesVisiveis({ temComparacao: false, temAchados: true });
-    verificarRotulosEmSequencia(container, esperado, true);
+    verificarTitulosEmSequencia(container, esperado, true);
   }, 15_000);
 });

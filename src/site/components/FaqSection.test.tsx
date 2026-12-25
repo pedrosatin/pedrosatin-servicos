@@ -5,13 +5,12 @@ import { FaqSection } from './FaqSection';
 import { FAQ_ITEMS } from '../../lib/faq';
 
 describe('FaqSection', () => {
-  test('renders the main title and subtitle', () => {
+  test('mostra o título sem subtítulo', () => {
     const { container } = render(<FaqSection />);
     const heading = container.querySelector('h2');
     expect(heading?.textContent).toBe('Perguntas frequentes');
 
-    const subtitle = container.querySelector('.lp-h2-sub');
-    expect(subtitle?.textContent?.trim()).toBe('Respostas diretas para as dúvidas mais comuns.');
+    expect(container.querySelector('.lp-h2-sub')).toBeNull();
   });
 
   test('renders a <details> element for each item in FAQ_ITEMS', () => {

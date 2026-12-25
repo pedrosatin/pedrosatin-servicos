@@ -1,7 +1,7 @@
 import React from 'react';
 import type { AuditResult, PageSpeedReport } from '../../lib/types';
 import type { DesktopMeasurement } from '../useAnaliseDaLanding';
-import { RotuloDaSecao } from './RotuloDaSecao';
+import { TituloDaSecao } from './TituloDaSecao';
 
 const tone = (value: number | null): string =>
   value === null ? 'none' : value >= 90 ? 'good' : value >= 50 ? 'mid' : 'bad';
@@ -25,11 +25,10 @@ interface CompareSectionProps {
 export const CompareSection: React.FC<CompareSectionProps> = ({ mobile, desktop, result }) => (
   <section className="lp-compare">
     <div className="lp-wrap">
-      <RotuloDaSecao id="comparacao" />
-      <h2 className="lp-h2">Celular e computador, lado a lado</h2>
+      <TituloDaSecao id="comparacao" />
       <p className="lp-h2-sub">
-        A mesma página, medida pelo Google nas duas condições. É a coluna da esquerda que conta
-        para a busca, e é justamente a que o dono do site menos vê.
+        A mesma página, medida pelo Google nas duas condições. A busca considera a medição do
+        celular.
       </p>
 
       <div className="lp-compare-grid">
@@ -80,15 +79,17 @@ export const CompareSection: React.FC<CompareSectionProps> = ({ mobile, desktop,
           <strong>{seconds(mobile.field.lcp.p75, 'sem amostra')}</strong>
           <span className="lp-metric-hint">
             {mobile.field.available
-              ? 'percentil 75 de quem acessa pelo Chrome'
+              ? 'tempo máximo para 3 em cada 4 visitantes no Chrome'
               : 'o site ainda não tem tráfego suficiente para amostra'}
           </span>
         </div>
         <div className="lp-metric">
           <span className="lp-metric-label">Adaptação de tela</span>
-          <strong>{result?.content?.html?.viewport ? 'declarada' : 'ausente'}</strong>
+          <strong>{result?.content?.html?.viewport ? 'configurada' : 'ausente'}</strong>
           <span className="lp-metric-hint">
-            {result?.content?.html?.viewport ?? 'sem meta viewport no HTML'}
+            {result?.content?.html?.viewport
+              ? 'a página diz ao navegador como se ajustar ao celular'
+              : 'sem ela, o celular pode mostrar a página encolhida'}
           </span>
         </div>
       </div>
