@@ -3,8 +3,7 @@ import { render } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import type { Briefing } from '../../lib/message';
 import type { AuditResult, PageSpeedReport } from '../../lib/types';
-import { SecoesVisiveisContext } from '../SecoesVisiveisContext';
-import { rotuloDaSecao, secoesVisiveis, type IdSecaoDaPagina } from '../secoesDaPagina';
+import { tituloDaSecao, type IdSecaoDaPagina } from '../secoesDaPagina';
 import { AboutSection } from './AboutSection';
 import { CompareSection } from './CompareSection';
 import { CtaSection } from './CtaSection';
@@ -87,32 +86,13 @@ const casos: Array<[IdSecaoDaPagina, () => ReturnType<typeof render>]> = [
   ['contato', () => render(<CtaSection result={null} domain="" />)],
 ];
 
-describe('Rótulos numerados nas seções da página', () => {
-  test.each(casos)(
-    'seção "%s" exibe o rótulo decorativo acima do h2 conforme a lista',
-    (id, renderizar) => {
-      const { container } = renderizar();
-      const rotulo = container.querySelector('.lp-section-label');
-      const h2 = container.querySelector('h2');
+describe('Título das seções da página', () => {
+  test.each(casos)('seção "%s" abre pelo h2 da lista, sem rótulo acima', (id, renderizar) => {
+    const { container } = renderizar();
+    const h2 = container.querySelector('h2');
 
-      expect(rotulo).not.toBeNull();
-      expect(rotulo).toHaveClass('lp-eyebrow');
-      expect(rotulo).toHaveAttribute('aria-hidden', 'true');
-      expect(rotulo?.textContent).toBe(rotuloDaSecao(id));
-      expect(h2).not.toBeNull();
-      expect(rotulo?.nextElementSibling).toBe(h2);
-    },
-  );
-
-  test('usa a numeração do SecoesVisiveisContext quando fornecido', () => {
-    const visiveis = secoesVisiveis({ temComparacao: false, temAchados: false });
-    const { container } = render(
-      <SecoesVisiveisContext.Provider value={visiveis}>
-        <ServicesSection onQueroResolver={vi.fn()} />
-      </SecoesVisiveisContext.Provider>,
-    );
-
-    expect(container.querySelector('.lp-section-label')?.textContent).toBe('01 // serviços');
+    expect(h2?.textContent).toBe(tituloDaSecao(id));
+    expect(h2?.previousElementSibling).toBeNull();
   });
 
   test('FindingsSection fica sem subtítulo auxiliar sob o h2', () => {

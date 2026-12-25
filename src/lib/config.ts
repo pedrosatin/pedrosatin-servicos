@@ -52,10 +52,10 @@ export const CASE_STUDIES: CaseStudy[] = [
     name: 'Silva Satin Advocacia',
     segment: 'Site institucional',
     summary:
-      'Site institucional com domínio .adv.br próprio, HTML estático e mapa do Google só sob demanda.',
+      'Domínio .adv.br próprio, HTML estático e mapa do Google só sob demanda.',
     kind: 'cliente',
     evidence: {
-      text: 'PageSpeed mobile 100, LCP 0,8 s (medição de 29/11/2026 pelo analisador desta página)',
+      text: 'Nota 100 do Google no celular, com o conteúdo na tela em 0,8 s. Medido aqui em 29/11/2026.',
       measuredAt: '2026-11-29',
     },
   },
@@ -67,7 +67,7 @@ export const CASE_STUDIES: CaseStudy[] = [
       'Construtora de Maringá com simulador de financiamento Caixa (MCMV e SBPE) e página pré-renderizada.',
     kind: 'cliente',
     evidence: {
-      text: 'PageSpeed mobile 98, LCP 1,4 s (medição de 29/11/2026 pelo analisador desta página)',
+      text: 'Nota 98 do Google no celular, com o conteúdo na tela em 1,4 s. Medido aqui em 29/11/2026.',
       measuredAt: '2026-11-29',
     },
   },
@@ -78,7 +78,7 @@ export const CASE_STUDIES: CaseStudy[] = [
     summary: 'Auditoria técnica em tempo real, sem scripts de terceiros bloqueantes e HTML pré-renderizado.',
     kind: 'proprio',
     evidence: {
-      text: 'PageSpeed mobile 99, LCP 1,7 s (medição de 29/11/2026 pelo analisador desta página)',
+      text: 'Nota 99 do Google no celular, com o conteúdo na tela em 1,7 s. Medido aqui em 29/11/2026.',
       measuredAt: '2026-11-29',
     },
   },
@@ -89,7 +89,7 @@ export const CASE_STUDIES: CaseStudy[] = [
     summary: 'Site pessoal em Astro, HTML estático servido por CDN e indexado no Google.',
     kind: 'proprio',
     evidence: {
-      text: 'PageSpeed mobile 94, LCP 2,7 s (medição de 29/11/2026 pelo analisador desta página)',
+      text: 'Nota 94 do Google no celular, com o conteúdo na tela em 2,7 s. Medido aqui em 29/11/2026.',
       measuredAt: '2026-11-29',
     },
   },
@@ -100,7 +100,7 @@ export const CASE_STUDIES: CaseStudy[] = [
     summary: 'Plataforma de bolões de futebol em Vite e Cloudflare com domínio próprio.',
     kind: 'proprio',
     evidence: {
-      text: 'Jogos e placares atualizados sozinhos durante o dia (29/11/2026)',
+      text: 'Jogos e placares atualizados sozinhos durante o dia. Conferido em 29/11/2026.',
       measuredAt: '2026-11-29',
     },
   },
@@ -111,7 +111,7 @@ export const CASE_STUDIES: CaseStudy[] = [
     summary: 'Site bilíngue de jogos diários e perguntas em Astro e Preact com domínio próprio.',
     kind: 'proprio',
     evidence: {
-      text: 'Desafios publicados todo dia a partir de Wikipedia e Wikidata (29/11/2026)',
+      text: 'Desafios publicados todo dia a partir de Wikipedia e Wikidata. Conferido em 29/11/2026.',
       measuredAt: '2026-11-29',
     },
   },

@@ -3,12 +3,12 @@ import React from 'react';
 import { AREA_LABELS } from '../../lib/achados';
 import { auditWhatsAppUrl } from '../../lib/message';
 import type { AuditResult, Finding, Severity } from '../../lib/types';
-import { RotuloDaSecao } from './RotuloDaSecao';
+import { TituloDaSecao } from './TituloDaSecao';
 
 const SEVERITY_TAG: Record<Severity, string> = {
-  critical: 'CRÍTICO',
-  warning: 'ATENÇÃO',
-  info: 'OBSERVAÇÃO',
+  critical: 'Crítico',
+  warning: 'Atenção',
+  info: 'Observação',
   good: 'OK',
 };
 
@@ -25,8 +25,7 @@ export const FindingsSection: React.FC<FindingsSectionProps> = ({
 }) => (
   <section className="lp-findings">
     <div className="lp-wrap">
-      <RotuloDaSecao id="achados" />
-      <h2 className="lp-h2">Achados da análise</h2>
+      <TituloDaSecao id="achados" />
 
       {result.contentError && (
         <p className="lp-notice">

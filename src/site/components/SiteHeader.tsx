@@ -20,9 +20,7 @@ const StatusBar: React.FC<{ phase: AuditPhase }> = ({ phase }) => (
         />
         análise de site grátis
       </span>
-      <span className="lp-statusbar-sep">/</span>
       <span className="lp-statusbar-item">atendimento remoto, sob demanda</span>
-      <span className="lp-statusbar-sep">/</span>
       <span className="lp-statusbar-item">projetos com IA e aplicações web</span>
     </div>
   </div>
@@ -45,22 +43,14 @@ const MobileMenuPanel: React.FC<MobileMenuPanelProps> = ({
     <div className="lp-wrap lp-mobile-panel-inner">
       <nav aria-label="Seções da página">
         <ul className="lp-mobile-nav-list">
-          {SECOES_DO_MENU.map((secao, indice) => (
+          {SECOES_DO_MENU.map((secao) => (
             <li key={secao.id}>
               <a
                 href={`#${secao.id}`}
                 className={`lp-mobile-nav-link ${secao.destaque ? 'is-featured' : ''}`}
                 onClick={onClose}
               >
-                <span className="lp-mobile-nav-index" aria-hidden="true">
-                  {String(indice + 1).padStart(2, '0')}
-                </span>
                 <span className="lp-mobile-nav-label">{secao.label}</span>
-                {secao.destaque && (
-                  <span className="lp-mobile-nav-dica" aria-hidden="true">
-                    ir para o formulário
-                  </span>
-                )}
               </a>
             </li>
           ))}

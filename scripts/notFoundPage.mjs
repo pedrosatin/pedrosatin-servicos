@@ -20,7 +20,6 @@ function buildNotFoundMarkup() {
     '  </header>',
     '  <main class="lp-main lp-404">',
     '    <div class="lp-wrap lp-404-wrap">',
-    '      <p class="lp-eyebrow">Erro 404</p>',
     '      <h1 class="lp-title">Página não encontrada</h1>',
     '      <p class="lp-lede">',
     '        Este endereço não existe ou mudou de lugar. Volte para a página inicial ou teste um endereço na análise técnica.',

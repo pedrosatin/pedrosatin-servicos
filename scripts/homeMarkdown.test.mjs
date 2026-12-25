@@ -29,7 +29,6 @@ const FORA_DO_MARKDOWN = [
   '[aria-hidden="true"]',
   '#analise',
   '.lp-hero-photo',
-  '.lp-service-index',
   '.lp-flow-num',
   '.lp-service-cta',
   '.lp-google-check a',

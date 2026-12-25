@@ -30,7 +30,7 @@ test('o que o noscript promete sai no HTML pré-renderizado', () => {
     expect(cards[indice]).toContain(`a partir de <strong>${textoDoPreco(service.precoInicial)}</strong>`);
   });
   expect(html).toContain(NOTA_DOS_PRECOS);
-  expect(html).toContain('04 // condições');
+  expect(html).toContain('>Como o trabalho funciona<');
   expect(html).toContain('https://wa.me/');
 });
 

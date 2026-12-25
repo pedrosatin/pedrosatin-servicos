@@ -18,7 +18,6 @@ const SELETORES_SOMENTE_INTERFACE = [
   '#analise',
   '.lp-hero-photo',
   '.lp-device-col',
-  '.lp-service-index',
   '.lp-flow-num',
   '.lp-step-badge',
   '.lp-field-step',

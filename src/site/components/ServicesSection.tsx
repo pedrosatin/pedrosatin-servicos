@@ -1,6 +1,6 @@
 import React from 'react';
 import { NOTA_DOS_PRECOS, SERVICES, textoDoPreco } from '../../lib/services';
-import { RotuloDaSecao } from './RotuloDaSecao';
+import { TituloDaSecao } from './TituloDaSecao';
 
 interface ServicesSectionProps {
   onQueroResolver: (need: string) => void;
@@ -9,13 +9,11 @@ interface ServicesSectionProps {
 export const ServicesSection: React.FC<ServicesSectionProps> = ({ onQueroResolver }) => (
   <section className="lp-services" id="resolvo">
     <div className="lp-wrap">
-      <RotuloDaSecao id="resolvo" />
-      <h2 className="lp-h2">O que eu resolvo</h2>
+      <TituloDaSecao id="resolvo" />
       <p className="lp-service-nota">{NOTA_DOS_PRECOS}</p>
       <div className="lp-service-grid">
-        {SERVICES.map((service, index) => (
+        {SERVICES.map((service) => (
           <article key={service.title} className="lp-service">
-            <span className="lp-service-index">{String(index + 1).padStart(2, '0')}</span>
             <h3>{service.title}</h3>
             <p>{service.body}</p>
             <p className="lp-service-price">

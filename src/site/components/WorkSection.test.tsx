@@ -73,22 +73,22 @@ describe('WorkSection', () => {
 
     expect(
       screen.getByText(
-        'PageSpeed mobile 100, LCP 0,8 s (medição de 29/11/2026 pelo analisador desta página)',
+        'Nota 100 do Google no celular, com o conteúdo na tela em 0,8 s. Medido aqui em 29/11/2026.',
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'PageSpeed mobile 98, LCP 1,4 s (medição de 29/11/2026 pelo analisador desta página)',
+        'Nota 98 do Google no celular, com o conteúdo na tela em 1,4 s. Medido aqui em 29/11/2026.',
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'PageSpeed mobile 99, LCP 1,7 s (medição de 29/11/2026 pelo analisador desta página)',
+        'Nota 99 do Google no celular, com o conteúdo na tela em 1,7 s. Medido aqui em 29/11/2026.',
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'PageSpeed mobile 94, LCP 2,7 s (medição de 29/11/2026 pelo analisador desta página)',
+        'Nota 94 do Google no celular, com o conteúdo na tela em 2,7 s. Medido aqui em 29/11/2026.',
       ),
     ).toBeInTheDocument();
 

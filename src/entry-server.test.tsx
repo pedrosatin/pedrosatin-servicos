@@ -14,8 +14,8 @@ test('nenhuma classe de entrada do resultado sai pré-renderizada, para não atr
 
 test('acusa seção ausente, inclusive as que não têm id', () => {
   const html = render();
-  const semCondicoes = html.replace('>04 // condições<', '><');
-  expect(faltasNoSsr(semCondicoes)).toEqual(['rótulo 04 // condições']);
+  const semCondicoes = html.replace('>Como o trabalho funciona<', '><');
+  expect(faltasNoSsr(semCondicoes)).toEqual(['título Como o trabalho funciona']);
   expect(faltasNoSsr(html.replace(' id="topo"', ''))).toEqual(['id topo']);
   expect(faltasNoSsr(`${html}<!--$!-->`)).toEqual(['seção suspensa ou incompleta']);
 });

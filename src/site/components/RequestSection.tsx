@@ -6,7 +6,7 @@ import { ETAPAS_DEPOIS, TEXTO_NOTA_FORMULARIO } from '../../lib/prazos';
 import { NEED_OPTIONS } from '../../lib/services';
 import type { AuditResult } from '../../lib/types';
 import { ID_CAMPO_ATIVIDADE, ID_CAMPO_LINK, ID_CAMPO_NOME, ID_CAMPO_NOTAS } from '../fieldIds';
-import { RotuloDaSecao } from './RotuloDaSecao';
+import { TituloDaSecao } from './TituloDaSecao';
 
 const DESCRICAO_DA_ETAPA: Record<string, string> = {
   Levantamento:
@@ -158,10 +158,9 @@ export const RequestSection: React.FC<RequestSectionProps> = ({
   return (
     <section className="lp-request" id="atendimento">
       <div className="lp-wrap">
-        <RotuloDaSecao id="atendimento" />
-        <h2 className="lp-h2">Solicitar orçamento em 3 passos</h2>
+        <TituloDaSecao id="atendimento" />
         <p className="lp-h2-sub">
-          Preencha o essencial abaixo. O botão gera a mensagem pronta no WhatsApp com o diagnóstico da análise se você tiver rodado.
+          O formulário monta a mensagem e abre o WhatsApp. Se você rodou a análise, o diagnóstico vai junto.
         </p>
 
         <div className="lp-request-grid">

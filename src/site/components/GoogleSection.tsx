@@ -1,6 +1,6 @@
 import React from 'react';
 import { googleIndexUrl } from '../../lib/dominio';
-import { RotuloDaSecao } from './RotuloDaSecao';
+import { TituloDaSecao } from './TituloDaSecao';
 
 interface GoogleSectionProps {
   domainToConsult: string;
@@ -9,10 +9,9 @@ interface GoogleSectionProps {
 export const GoogleSection: React.FC<GoogleSectionProps> = ({ domainToConsult }) => (
       <section className="lp-google" id="google">
         <div className="lp-wrap">
-          <RotuloDaSecao id="google" />
-          <h2 className="lp-h2">Por que seu projeto de IA não aparece no Google?</h2>
+          <TituloDaSecao id="google" />
           <p className="lp-h2-sub">
-            Aparecer na busca não é uma chave que se liga. Aplicações geradas por IA costumam entregar um HTML vazio: o usuário vê a tela, mas o robô lê uma página em branco.
+            Aplicações geradas por IA costumam entregar um HTML vazio: o usuário vê a tela, mas o robô do Google lê uma página em branco.
           </p>
 
           <ol className="lp-steps-flow">
@@ -34,7 +33,7 @@ export const GoogleSection: React.FC<GoogleSectionProps> = ({ domainToConsult })
               <span className="lp-flow-num">3</span>
               <h3>Indexação</h3>
               <p>
-                O conteúdo precisa estar no HTML inicial para ser arquivado, e não apenas no JavaScript.
+                O conteúdo precisa estar no HTML inicial para ser arquivado.
               </p>
             </li>
             <li>

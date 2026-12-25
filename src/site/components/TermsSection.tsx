@@ -1,11 +1,10 @@
 import React from 'react';
-import { RotuloDaSecao } from './RotuloDaSecao';
+import { TituloDaSecao } from './TituloDaSecao';
 
 export const TermsSection: React.FC = () => (
   <section className="lp-terms">
     <div className="lp-wrap">
-      <RotuloDaSecao id="condicoes" />
-      <h2 className="lp-h2">Como o trabalho funciona</h2>
+      <TituloDaSecao id="condicoes" />
       <div className="lp-terms-grid">
         <article>
           <h3>Sob demanda, sem mensalidade</h3>

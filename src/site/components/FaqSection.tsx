@@ -1,6 +1,6 @@
 import React from 'react';
 import { FAQ_ITEMS, type FaqItem } from '../../lib/faq';
-import { RotuloDaSecao } from './RotuloDaSecao';
+import { TituloDaSecao } from './TituloDaSecao';
 
 const URL_RE = /(https?:\/\/[^\s]+)/g;
 
@@ -49,9 +49,7 @@ export const FaqLista: React.FC<{ items: FaqItem[] }> = ({ items }) => (
 export const FaqSection: React.FC = () => (
   <section className="lp-faq" id="faq">
     <div className="lp-wrap">
-      <RotuloDaSecao id="faq" />
-      <h2 className="lp-h2">Perguntas frequentes</h2>
-      <p className="lp-h2-sub">Respostas diretas para as dúvidas mais comuns.</p>
+      <TituloDaSecao id="faq" />
       <FaqLista items={FAQ_ITEMS} />
     </div>
   </section>
