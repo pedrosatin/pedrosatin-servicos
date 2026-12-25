@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import wranglerToml from '../wrangler.toml?raw';
+import * as parseModule from './parse.ts';
 import worker, {
   allowedHosts,
   allowedOrigins,
@@ -22,6 +23,11 @@ import worker, {
   RATE_LIMIT_PREFIX_SLOTS,
   readBodyLimited,
 } from './index';
+
+vi.mock('./parse.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./parse.ts')>();
+  return { ...actual, parseHtml: vi.fn(actual.parseHtml) };
+});
 
 type DnsAnswer = { type: number; data: string };
 type DnsTable = Record<string, DnsAnswer[] | Response>;
@@ -60,6 +66,7 @@ beforeEach(() => {
   pageSpeedCache.clear();
   auditCache.clear();
   pageSpeedUpstream.clear();
+  vi.mocked(parseModule.parseHtml).mockClear();
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -462,6 +469,125 @@ describe('audit handler', () => {
     expect((await worker.fetch(make('/audit', 'https://denied.example', 'one'), env)).status).toBe(403);
     expect((await worker.fetch(make('/unknown', 'https://allowed.example', 'two'), env)).status).toBe(404);
     expect((await worker.fetch(make('/audit', 'https://allowed.example', 'three'), env)).status).toBe(400);
+  });
+
+  it('parses HTML before robots.txt finishes', async () => {
+    let releaseRobots!: () => void;
+    let robotsStarted!: () => void;
+    const robotsWaiting = new Promise<void>((resolve) => { robotsStarted = resolve; });
+
+    installFetch(async (url) => {
+      if (url.endsWith('/robots.txt')) {
+        robotsStarted();
+        await new Promise<void>((resolve) => { releaseRobots = resolve; });
+        return new Response('User-agent: *\nAllow: /');
+      }
+      if (url.endsWith('/sitemap.xml')) return new Response('not found', { status: 404 });
+      if (url.startsWith('http://')) return new Response(null, { status: 301, headers: { location: 'https://example.com/' } });
+      return new Response('<html><head><title>Antes do robots</title></head><body><h1>Oi</h1></body></html>', {
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      });
+    });
+
+    const pending = worker.fetch(auditRequest('203.0.113.91'), {});
+    await robotsWaiting;
+    await vi.waitFor(() => {
+      expect(parseModule.parseHtml).toHaveBeenCalledTimes(1);
+    });
+
+    releaseRobots();
+    const report = await (await pending).json<{ ok: boolean; html: { title: string | null } | null; robots: { found: boolean } | null }>();
+    expect(report.ok).toBe(true);
+    expect(report.html?.title).toBe('Antes do robots');
+    expect(report.robots?.found).toBe(true);
+  });
+
+  it('handles a parser failure while robots.txt is pending without unhandled rejections', async () => {
+    let releaseRobots!: () => void;
+    let robotsStarted!: () => void;
+    const robotsWaiting = new Promise<void>((resolve) => { robotsStarted = resolve; });
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
+    process.on('unhandledRejection', onUnhandled);
+
+    try {
+      vi.mocked(parseModule.parseHtml).mockImplementationOnce(() => {
+        throw new Error('parse boom');
+      });
+      installFetch(async (url) => {
+        if (url.endsWith('/robots.txt')) {
+          robotsStarted();
+          await new Promise<void>((resolve) => { releaseRobots = resolve; });
+          throw new Error('robots failed later');
+        }
+        if (url.endsWith('/sitemap.xml')) return new Response('not found', { status: 404 });
+        if (url.startsWith('http://')) throw new Error('upgrade failed later');
+        return new Response('<html><title>Quebra</title></html>', {
+          headers: { 'content-type': 'text/html' },
+        });
+      });
+
+      const pending = worker.fetch(auditRequest('203.0.113.92'), {});
+      await robotsWaiting;
+      const body = await (await pending).json();
+      expect(body).toEqual({
+        ok: false,
+        error: 'Não foi possível acessar o site. Confira o endereço e tente novamente.',
+        input: 'example.com',
+      });
+
+      releaseRobots();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  it('keeps the report intact for non-HTML, redirects, error pages and auxiliary failures', async () => {
+    installFetch((url) => {
+      if (url.endsWith('/robots.txt')) throw new Error('robots down');
+      if (url.endsWith('/sitemap.xml')) throw new Error('sitemap down');
+      if (url.startsWith('http://')) return new Response(null, { status: 301, headers: { location: 'https://example.com/' } });
+      return new Response('{"hello":"world"}', { headers: { 'content-type': 'application/json' } });
+    });
+    const nonHtml = await (await worker.fetch(auditRequest('203.0.113.93'), {})).json<{
+      ok: boolean;
+      html: unknown;
+      robots: unknown;
+      sitemap: { found: boolean; error?: string };
+    }>();
+    expect(nonHtml.ok).toBe(true);
+    expect(nonHtml.html).toBeNull();
+    expect(nonHtml.robots).toBeNull();
+    expect(nonHtml.sitemap.found).toBe(false);
+    expect(nonHtml.sitemap.error).toBeDefined();
+    expect(parseModule.parseHtml).not.toHaveBeenCalled();
+
+    installFetch((url) => {
+      if (url === 'https://example.com/') {
+        return new Response(null, { status: 302, headers: { location: 'https://www.example.com/manutencao' } });
+      }
+      if (url.endsWith('/robots.txt')) return new Response('User-agent: *');
+      if (url.endsWith('/sitemap.xml')) return new Response('not found', { status: 404 });
+      if (url.startsWith('http://')) return new Response(null, { status: 301, headers: { location: 'https://example.com/' } });
+      return new Response('<html><title>Fora do ar</title></html>', {
+        status: 503,
+        headers: { 'content-type': 'text/plain' },
+      });
+    });
+    const redirectedError = await (await worker.fetch(auditRequest('203.0.113.94'), {})).json<{
+      ok: boolean;
+      status: number;
+      finalUrl: string;
+      redirects: { status: number }[];
+      html: { title: string | null } | null;
+    }>();
+    expect(redirectedError.ok).toBe(false);
+    expect(redirectedError.status).toBe(503);
+    expect(redirectedError.finalUrl).toBe('https://www.example.com/manutencao');
+    expect(redirectedError.redirects).toHaveLength(1);
+    expect(redirectedError.html?.title).toBe('Fora do ar');
   });
 });
 

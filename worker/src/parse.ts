@@ -21,10 +21,15 @@ const decodeEntities = (value: string): string => {
   return value.replace(ENTITIES_REGEX, (match) => ENTITY_MAP[match] ?? match);
 };
 
+const stringEncoder = new TextEncoder();
+const stringDecoder = new TextDecoder();
+
+const detach = (value: string): string => stringDecoder.decode(stringEncoder.encode(value));
+
 const clean = (value: string | null | undefined): string | null => {
   if (!value) return null;
   const text = decodeEntities(value).replace(/\s+/g, ' ').trim();
-  return text.length > 0 ? text : null;
+  return text.length > 0 ? detach(text) : null;
 };
 
 const escapeRegExp = (str: string): string => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -384,7 +389,7 @@ const collectJsonLdTypes = (html: string): string[] => {
       for (const [, type = ''] of body.matchAll(FALLBACK_TYPE_RE)) types.add(type);
     }
   }
-  return [...types];
+  return [...types].map(detach);
 };
 
 const SRC_RE = /\bsrc\s*=/i;
@@ -428,7 +433,7 @@ const applyLinkTag = (info: LinkInfo, tag: string): void => {
   if (rel.includes('stylesheet')) info.stylesheets++;
   if (rel === 'alternate') {
     const hlang = attr(tag, 'hreflang');
-    if (hlang !== null) info.hreflang.push(hlang);
+    if (hlang !== null) info.hreflang.push(detach(hlang));
   }
 };
 
@@ -456,7 +461,9 @@ const countWords = (markup: string): number => {
   return words;
 };
 
-export const parseHtml = (html: string, bytes: number): HtmlReport => {
+const CLEAR_REGEXP_INPUT = /^/;
+
+const parseHtmlContent = (html: string, bytes: number): HtmlReport => {
   const markup = stripComments(html);
   const tags = groupTags(markup);
 
@@ -498,6 +505,14 @@ export const parseHtml = (html: string, bytes: number): HtmlReport => {
     wordCount: countWords(markup),
     platform: detectPlatform(html, generator),
   };
+};
+
+export const parseHtml = (html: string, bytes: number): HtmlReport => {
+  try {
+    return parseHtmlContent(html, bytes);
+  } finally {
+    CLEAR_REGEXP_INPUT.test('');
+  }
 };
 
 export const parseRobots = (body: string): RobotsReport => {

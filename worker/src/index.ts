@@ -9,7 +9,7 @@ import {
   parseIpv6,
 } from './ip.ts';
 import { countSitemapUrls, isSitemapIndex, parseHtml, parseRobots } from './parse.ts';
-import type { AuditReport, AuditResponse, RedirectHop, RobotsReport, SitemapReport } from '../../shared/report-types.ts';
+import type { AuditReport, AuditResponse, HtmlReport, RedirectHop, RobotsReport, SitemapReport } from '../../shared/report-types.ts';
 
 export { canonicalHost, ipVerdict, isInternalName };
 
@@ -371,17 +371,22 @@ export const auditRobotsAndSitemap = async (
   return { robots, sitemap: error ? { ...SITEMAP_NOT_FOUND, error } : SITEMAP_NOT_FOUND };
 };
 
+const readPageSummary = async (response: Response): Promise<HtmlReport | null> => {
+  const { text, bytes } = await readBodyLimited(response);
+  const isHtml = (response.headers.get('content-type') ?? '').includes('html') || /<html/i.test(text.slice(0, 500));
+  return isHtml ? parseHtml(text, bytes) : null;
+};
+
 const buildReport = async (input: string, target: URL, dns: DnsCache): Promise<AuditReport> => {
   const checkedAt = new Date().toISOString();
   const { response, hops, finalUrl, elapsedMs } = await followRedirects(target, dns);
-  const [{ text, bytes }, httpRedirectsToHttps, { robots, sitemap }] = await Promise.all([
-    readBodyLimited(response),
+  const [html, httpRedirectsToHttps, { robots, sitemap }] = await Promise.all([
+    readPageSummary(response),
     checkHttpsUpgrade(target.hostname, dns),
     auditRobotsAndSitemap(new URL(finalUrl).origin, dns),
   ]);
 
   const header = (name: string): string | null => response.headers.get(name);
-  const isHtml = (header('content-type') ?? '').includes('html') || /<html/i.test(text.slice(0, 500));
   const contentEncoding = header('content-encoding');
   const server = header('server');
 
@@ -408,7 +413,7 @@ const buildReport = async (input: string, target: URL, dns: DnsCache): Promise<A
       referrerPolicy: header('referrer-policy'),
       permissionsPolicy: header('permissions-policy'),
     },
-    html: isHtml ? parseHtml(text, bytes) : null,
+    html,
     robots,
     sitemap,
     checkedAt,
