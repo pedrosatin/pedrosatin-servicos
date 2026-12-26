@@ -190,4 +190,82 @@ describe('audit', () => {
       }),
     );
   });
+
+  it('dispara PageSpeed junto com registro, e-mail e conteúdo após o DNS', async () => {
+    const ordem: string[] = [];
+    const esperar = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    vi.spyOn(sources, 'fetchDns').mockResolvedValue({
+      resolves: true,
+      a: ['192.0.2.1'],
+      mx: [],
+      txt: [],
+      hosting: null,
+    });
+    vi.spyOn(sources, 'fetchEmailAuth').mockResolvedValue({
+      hasMx: false,
+      mxProvider: null,
+      spf: null,
+      dmarc: null,
+      dmarcPolicy: null,
+    });
+    mockResolvedValues();
+
+    vi.spyOn(sources, 'fetchContent').mockImplementation(async () => {
+      ordem.push('conteudo-inicio');
+      await esperar(40);
+      ordem.push('conteudo-fim');
+      return {
+        ok: true,
+        input: 'example.com',
+        requestedUrl: 'https://example.com',
+        finalUrl: 'https://example.com',
+        status: 200,
+        redirects: [],
+        servedOverHttps: true,
+        httpRedirectsToHttps: true,
+        edgeResponseMs: 100,
+        server: null,
+        poweredBy: null,
+        cacheControl: null,
+        contentEncoding: null,
+        compressed: true,
+        securityHeaders: {
+          hsts: null,
+          contentTypeOptions: null,
+          frameOptions: null,
+          csp: null,
+          referrerPolicy: null,
+          permissionsPolicy: null,
+        },
+        html: null,
+        robots: { found: false, blocksAll: false, sitemaps: [] },
+        sitemap: { found: false, url: null, urlCount: null, isIndex: false },
+        checkedAt: new Date().toISOString(),
+      };
+    });
+
+    vi.spyOn(sources, 'fetchPageSpeed').mockImplementation(async () => {
+      ordem.push('pagespeed-inicio');
+      return {
+        strategy: 'mobile',
+        scores: { performance: 90, accessibility: 90, bestPractices: 90, seo: 90 },
+        lab: { lcpMs: null, serverResponseMs: null, totalBytes: null },
+        field: {
+          available: false,
+          lcp: { p75: null },
+          cls: { p75: null },
+          inp: { p75: null },
+          origin: false,
+        },
+        screenshot: null,
+        fetchedAt: new Date().toISOString(),
+      };
+    });
+
+    await runAudit('example.com');
+
+    expect(ordem.indexOf('pagespeed-inicio')).toBeGreaterThan(-1);
+    expect(ordem.indexOf('pagespeed-inicio')).toBeLessThan(ordem.indexOf('conteudo-fim'));
+  });
 });

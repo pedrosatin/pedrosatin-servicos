@@ -121,18 +121,12 @@ export const runAudit = async (
   const steps = stepsById(domain);
   const dns = (await runStep(steps.dns, () => fetchDns(domain), describeDns, onStep)).value;
 
-  const [registration, email, content] = await Promise.all([
+  const [registration, email, content, pagespeed] = await Promise.all([
     runStep(steps.registro, () => fetchRegistration(domain), describeRegistration, onStep),
     dns && runStep(steps.email, () => fetchEmailAuth(domain, dns), describeEmailAuth, onStep),
     runStep(steps.conteudo, () => fetchContent(domain), describeContent, onStep),
+    runStep(steps.pagespeed, () => fetchPageSpeed(domain, 'mobile'), describePageSpeed, onStep),
   ]);
-
-  const pagespeed = await runStep(
-    steps.pagespeed,
-    () => fetchPageSpeed(domain, 'mobile'),
-    describePageSpeed,
-    onStep,
-  );
 
   const missing = listMissingSources(dns, content.error, pagespeed.error);
   const measured = {
