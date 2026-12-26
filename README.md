@@ -1,8 +1,19 @@
 # servicos.pedrosatin.com
 
-A lead-generation landing page with a real site audit built in. React,
-TypeScript, and Vite handle the browser side; a Cloudflare Worker covers
-whatever same-origin policy stops the browser from reading directly.
+My freelance services page, with a working site audit built into it. Paste a URL and it captures the page, reads its HTML and shows the Google PageSpeed score next to what to fix.
+
+**[Try the audit at servicos.pedrosatin.com](https://servicos.pedrosatin.com)**. The page is in Brazilian Portuguese.
+
+<img src="docs/img/home.png" alt="Home page with the headline and, below it, the field to audit a site">
+
+- **Real data in the audit.** A Cloudflare Worker reads the HTML, `robots.txt` and sitemaps that the browser cannot fetch from another domain, and PageSpeed Insights supplies the score.
+- **HTML that arrives complete.** The build renders the React page to static HTML, so crawlers read the text without running JavaScript.
+- **No third-party scripts.** Fonts are self-hosted, clicks on WhatsApp are counted by the site's own Worker, and the Content Security Policy blocks anything that is not listed.
+- **One copy of the text.** The FAQ and service descriptions feed both the screen and the structured data, so the two cannot drift apart.
+
+## Run it locally
+
+Requires **Node 24 or newer**.
 
 ```bash
 npm install
@@ -12,10 +23,28 @@ npm run worker:dev     # audit backend at http://localhost:8787
 npm run dev            # site at http://localhost:5173
 ```
 
-Use port **5173**. The Worker rejects origins outside `ALLOWED_ORIGINS`.
-PageSpeed requests go through the Worker, which keeps `PSI_KEY` out of browser assets.
+Use port **5173**: the Worker rejects origins outside `ALLOWED_ORIGINS`.
 
-## Structure
+<details>
+<summary>All commands</summary>
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | development server |
+| `npm run build` | typecheck, client build, server build, and prerendering |
+| `npm run preview` | serves `dist/` as in production |
+| `npm run lint` | oxlint |
+| `npm run typecheck` | typechecks the site and the Worker |
+| `npm run worker:dev` | local Worker without wrangler, on port 8787 |
+| `npm run worker:deploy` | deploys the Worker |
+| `npm test` | runs the test suite (vitest) |
+| `scripts/share-image.sh` | regenerates the share image (ImageMagick) |
+| `scripts/apple-touch-icon.sh` | regenerates the iOS home screen icon |
+
+</details>
+
+<details>
+<summary>Folder structure and Node version</summary>
 
 ```
 src/site/      the landing page
@@ -39,7 +68,10 @@ changes; the switch in October is a one-line edit to `.nvmrc`.
 
 Design decisions live in `docs/adr/`.
 
-## The HTML ships pre-rendered
+</details>
+
+<details>
+<summary>Why the HTML ships pre-rendered</summary>
 
 A lead page that talks about indexing can't hand a crawler
 `<div id="root"></div>`. `build` runs twice: a client compile and a server
@@ -51,18 +83,24 @@ The check is the word count the script prints at the end of the build,
 currently around 3,000 words. If that drops back to single digits,
 something broke.
 
-## No third-party requests
+</details>
+
+<details>
+<summary>How the page avoids third-party requests</summary>
 
 The page loads nothing from a server the visitor didn't choose. Inter ships
 from `src/fontes/` (license in `src/fontes/LICENCA.md`); monospace chrome uses
-the system stack. There's no analytics, no tag manager, no external widget.
+the system stack. There's no third-party analytics, no tag manager, no external widget; WhatsApp clicks are counted by the site's own Worker (`src/lib/analytics.ts`).
 The CSP in `public/_headers` enforces this in practice.
 `style-src` and `font-src` are scoped to `'self'`, and `connect-src` lists,
 one by one, the data sources the audit queries. Adding a third-party script
 without touching that file simply won't work, which is the intended
 behavior.
 
-## One source of text for screen and search engine
+</details>
+
+<details>
+<summary>How the FAQ and structured data share one source</summary>
 
 The FAQ (`src/lib/faq.ts`) and the service descriptions
 (`src/lib/services.ts`) live as plain text in a single module. The
@@ -75,22 +113,12 @@ The FAQ uses `<details>`, not React state: the answer stays in the HTML
 always, not only once expanded. Before this, the answers, arguably the most
 searchable part of the page, didn't exist for crawlers at all.
 
-## Commands
+</details>
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | development server |
-| `npm run build` | typecheck, client build, server build, and prerendering |
-| `npm run preview` | serves `dist/` as in production |
-| `npm run lint` | oxlint |
-| `npm run typecheck` | typechecks the site and the Worker |
-| `npm run worker:dev` | local Worker without wrangler, on port 8787 |
-| `npm run worker:deploy` | deploys the Worker |
-| `npm test` | runs the test suite (vitest) |
-| `scripts/share-image.sh` | regenerates the share image (ImageMagick) |
-| `scripts/apple-touch-icon.sh` | regenerates the iOS home screen icon |
+<details>
+<summary>Deployment: Worker, PageSpeed key, GitHub environment and headers</summary>
 
-## Deploying
+PageSpeed requests go through the Worker, which keeps `PSI_KEY` out of browser assets.
 
 1. **Worker first.** Set `ALLOWED_ORIGINS` under `[vars]` in
    `worker/wrangler.toml` to the final origins and run `npm run worker:deploy`
@@ -148,14 +176,10 @@ searchable part of the page, didn't exist for crawlers at all.
    `servicos.pedrosatin.com` itself. That's the test that matters, since the
    tool and the site hosting it get judged by the same standard.
 
-## Author
-
-Criado por [@pedrosatin](https://github.com/pedrosatin)
+</details>
 
 ## Contributing
 
 Issues and suggestions are welcome; please [open an issue](https://github.com/pedrosatin/pedrosatin-servicos/issues).
 
-## License
-
-MIT. See [LICENSE](./LICENSE).
+Made by [@pedrosatin](https://github.com/pedrosatin). MIT, see [LICENSE](./LICENSE).
