@@ -8,7 +8,7 @@ My freelance services page, with a working site audit built into it. Paste a URL
 
 - **Real data in the audit.** A Cloudflare Worker reads the HTML, `robots.txt` and sitemaps that the browser cannot fetch from another domain, and PageSpeed Insights supplies the score.
 - **HTML that arrives complete.** The build renders the React page to static HTML, so crawlers read the text without running JavaScript.
-- **No third-party scripts.** Fonts are self-hosted, clicks on WhatsApp are counted by the site's own Worker, and the Content Security Policy blocks anything that is not listed.
+- **One third-party script.** The page loads only Cloudflare Web Analytics from outside. Fonts are self-hosted, and the Content Security Policy blocks any script that is not listed.
 - **One copy of the text.** The FAQ and service descriptions feed both the screen and the structured data, so the two cannot drift apart.
 
 ## Run it locally
@@ -86,14 +86,16 @@ something broke.
 </details>
 
 <details>
-<summary>How the page avoids third-party requests</summary>
+<summary>What the page loads from third parties</summary>
 
-The page loads nothing from a server the visitor didn't choose. Inter ships
+The only outside script is the Cloudflare Web Analytics beacon, which the edge
+injects and `script-src` allows. Inter ships
 from `src/fontes/` (license in `src/fontes/LICENCA.md`); monospace chrome uses
-the system stack. There's no third-party analytics, no tag manager, no external widget; WhatsApp clicks are counted by the site's own Worker (`src/lib/analytics.ts`).
+the system stack. There's no tag manager and no external widget.
+WhatsApp clicks are counted by the site's own Worker (`src/lib/analytics.ts`).
 The CSP in `public/_headers` enforces this in practice.
 `style-src` and `font-src` are scoped to `'self'`, and `connect-src` lists,
-one by one, the data sources the audit queries. Adding a third-party script
+one by one, the data sources the audit queries. Adding another third-party script
 without touching that file simply won't work, which is the intended
 behavior.
 
