@@ -56,14 +56,19 @@ const pagespeedUrl = (domain = 'example.com') =>
   new URL(`https://servicos-api.pedrosatin.com/pagespeed?domain=${domain}&strategy=mobile`);
 
 describe('createProxyPageSpeed in-flight deadline', () => {
-  it('unblocks waiters and later callers when the shared Google fetch never settles', async () => {
+  it('returns 504 to waiters without a second fetch, then recovers for a later caller', async () => {
     const deps = baseDeps();
     let googleCalls = 0;
     vi.stubGlobal('fetch', vi.fn(() => {
       googleCalls += 1;
-      return new Promise((_resolve, reject) => {
-        dangling.push(reject);
-      });
+      if (googleCalls === 1) {
+        return new Promise((_resolve, reject) => {
+          dangling.push(reject);
+        });
+      }
+      return Promise.resolve(new Response('{"lighthouseResult":{"ok":true}}', {
+        headers: { 'content-type': 'application/json' },
+      }));
     }));
 
     const proxy = createProxyPageSpeed(deps);
@@ -74,11 +79,14 @@ describe('createProxyPageSpeed in-flight deadline', () => {
     const bRes = await b;
     expect(aRes.status).toBe(504);
     expect(bRes.status).toBe(504);
+    expect(googleCalls).toBe(1);
+    expect(deps.reserves).toEqual(['a']);
 
     const cRes = await proxy(pagespeedUrl('example.com/outro'), {}, headers, 'c');
-    expect(cRes.status).toBe(504);
-    expect(googleCalls).toBeGreaterThanOrEqual(2);
-    expect(deps.reserves.length).toBeGreaterThanOrEqual(2);
+    expect(cRes.status).toBe(200);
+    expect(await cRes.text()).toBe('{"lighthouseResult":{"ok":true}}');
+    expect(googleCalls).toBe(2);
+    expect(deps.reserves).toEqual(['a', 'c']);
   });
 
   it('still coalesces concurrent callers while the shared work is alive', async () => {

@@ -49,6 +49,11 @@ const pageSpeedUnavailable = (
   headers: Record<string, string>,
 ): Response => json({ error: 'PageSpeed indisponível.' }, status, headers);
 
+const pageSpeedTimedOut = (
+  json: PageSpeedProxyDeps['json'],
+  headers: Record<string, string>,
+): Response => json({ error: 'O PageSpeed demorou demais para responder.' }, 504, headers);
+
 const pageSpeedResponse = (body: string, headers: Record<string, string>): Response => new Response(body, {
   status: 200,
   headers: {
@@ -58,6 +63,9 @@ const pageSpeedResponse = (body: string, headers: Record<string, string>): Respo
     'cache-control': 'no-store',
   },
 });
+
+const deadlineSlackMs = (timeoutMs: number): number =>
+  Math.min(5_000, Math.max(25, Math.floor(timeoutMs / 4)));
 
 const fetchPageSpeed = (
   deps: PageSpeedProxyDeps,
@@ -105,10 +113,15 @@ const fetchAndCachePageSpeed = async (
   env: PageSpeedEnv,
   timeoutMs: number,
 ): Promise<PageSpeedOutcome> => {
+  const startedAt = Date.now();
   try {
     const response = await fetchPageSpeed(deps, query, env, timeoutMs);
     if (!response.ok) return await pageSpeedUpstreamError(deps, response);
-    const { text, bytes } = await deps.readBodyLimited(response, MAX_PAGESPEED_BYTES, timeoutMs);
+    const remaining = timeoutMs - (Date.now() - startedAt);
+    if (remaining <= 0) {
+      return { kind: 'error', status: 504, error: 'O PageSpeed demorou demais para responder.' };
+    }
+    const { text, bytes } = await deps.readBodyLimited(response, MAX_PAGESPEED_BYTES, remaining);
     if (bytes >= MAX_PAGESPEED_BYTES) {
       return { kind: 'error', status: 502, error: 'Resposta do PageSpeed grande demais.' };
     }
@@ -153,13 +166,13 @@ const joinInFlight = async (
   table: Map<string, InFlightEntry>,
   cacheKey: string,
   headers: Record<string, string>,
-): Promise<Response | null> => {
+): Promise<Response> => {
   const pending = table.get(cacheKey);
-  if (!pending) return null;
+  if (!pending) return pageSpeedTimedOut(deps.json, headers);
   const shared = await waitWithDeadline(pending, Date.now());
   if (shared !== null) return toPageSpeedResponse(deps, shared, headers);
   dropIfCurrent(table, cacheKey, pending);
-  return null;
+  return pageSpeedTimedOut(deps.json, headers);
 };
 
 type RunInFlightArgs = {
@@ -181,13 +194,15 @@ const runInFlight = async ({
 }: RunInFlightArgs): Promise<Response> => {
   const startedAt = Date.now();
   const work = fetchAndCachePageSpeed(deps, query, env, timeoutMs);
-  const entry: InFlightEntry = { promise: work, deadline: startedAt + timeoutMs };
+  const entry: InFlightEntry = {
+    promise: work,
+    deadline: startedAt + timeoutMs + deadlineSlackMs(timeoutMs),
+  };
   table.set(query.cacheKey, entry);
+  void work.finally(() => dropIfCurrent(table, query.cacheKey, entry));
   try {
     const outcome = await waitWithDeadline(entry, startedAt);
-    if (outcome === null) {
-      return deps.json({ error: 'O PageSpeed demorou demais para responder.' }, 504, headers);
-    }
+    if (outcome === null) return pageSpeedTimedOut(deps.json, headers);
     return toPageSpeedResponse(deps, outcome, headers);
   } finally {
     dropIfCurrent(table, query.cacheKey, entry);
@@ -214,9 +229,11 @@ export const createProxyPageSpeed = (deps: PageSpeedProxyDeps) => {
     const cached = deps.pageSpeedCache.get(cacheKey, Date.now());
     if (cached !== null) return pageSpeedResponse(cached, headers);
 
-    if (pageSpeedInFlight.has(cacheKey)) {
-      const joined = await joinInFlight(deps, pageSpeedInFlight, cacheKey, headers);
-      if (joined) return joined;
+    const pending = pageSpeedInFlight.get(cacheKey);
+    if (pending && pending.deadline <= Date.now()) {
+      dropIfCurrent(pageSpeedInFlight, cacheKey, pending);
+    } else if (pending) {
+      return joinInFlight(deps, pageSpeedInFlight, cacheKey, headers);
     }
 
     const exhausted = deps.pageSpeedUpstream.reserve(block, Date.now());
