@@ -36,7 +36,7 @@ const resolveRecord = async (
 ): Promise<DohAnswer[]> => {
   const response = await deps.fetch(
     `${deps.dohEndpoint}?name=${encodeURIComponent(domain)}&type=${type}`,
-    { headers: { accept: 'application/dns-json' } },
+    { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(10_000) },
   );
   if (!response.ok) throw new Error(`Falha na consulta DNS (${type}).`);
   return parseDohAnswers(await response.json());
@@ -151,6 +151,7 @@ export const fetchContent = async (
 ): Promise<ContentReport> => {
   const res = await deps.fetch(
     `${deps.auditEndpoint}/audit?url=${encodeURIComponent(domain)}`,
+    { signal: AbortSignal.timeout(60_000) },
   );
   if (!res.ok) {
     if (res.status === 429) throw new Error(MENSAGEM_LIMITE_DO_WORKER);
@@ -195,7 +196,7 @@ const tentarPageSpeed = async (url: string, deps: SourcesDeps): Promise<Tentativ
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PAGESPEED_TIMEOUT_MS);
   try {
-    const response = await deps.fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timeout));
+    const response = await deps.fetch(url, { signal: controller.signal });
     const data = parsePsiResponse(await response.json());
     if (!data.error && response.ok && data.lighthouseResult) return { kind: 'ok', data };
     if (response.status === 429 && data.code === 'rate_limited') {
@@ -209,6 +210,8 @@ const tentarPageSpeed = async (url: string, deps: SourcesDeps): Promise<Tentativ
         : 'Não foi possível falar com o PageSpeed Insights do Google.',
     );
     return { kind: 'repetir', erro, esperaBaseMs: 1_000 };
+  } finally {
+    clearTimeout(timeout);
   }
 };
 

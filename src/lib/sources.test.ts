@@ -6,6 +6,7 @@ import {
   fetchContent,
   defaultSourcesDeps,
 } from './sources';
+import { fetchRegistration } from './registro';
 import type { SourcesDeps } from './sources';
 import type { DnsReport } from './types';
 import { AUDIT_ENDPOINT } from './config';
@@ -31,6 +32,15 @@ const respostaHttp = (status: number): Response =>
     status,
   }) as Response;
 
+const corpoTravado: typeof fetch = async (_input, init) => {
+  const response = respostaJson({});
+  response.json = () => new Promise((_, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(new DOMException('abort', 'AbortError')));
+    setTimeout(() => reject(new Error('corpo travado')), 61_000);
+  });
+  return response;
+};
+
 describe('sources', () => {
   const depsDeTeste = (
     fakeFetch: typeof fetch,
@@ -40,6 +50,20 @@ describe('sources', () => {
     auditEndpoint: 'https://worker.test',
     dohEndpoint: 'https://doh.test/resolve',
     ...overrides,
+  });
+
+  it.each([fetchDns, fetchRegistration, fetchContent])('limita o tempo de %s', async (consultar) => {
+    const prazo = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+    try {
+      const deps = depsDeTeste(async (_, init) => {
+        init?.signal?.throwIfAborted();
+        return respostaJson({});
+      });
+      await expect(consultar('example.com', deps)).rejects.toThrow();
+      expect(prazo).toHaveBeenCalledWith(expect.any(Number));
+    } finally {
+      prazo.mockRestore();
+    }
   });
 
   describe('fetchDns', () => {
@@ -347,6 +371,15 @@ describe('sources', () => {
       expect(result.field.available).toBe(true);
       expect(result.field.origin).toBe(true);
       expect(result.field.lcp).toEqual({ p75: 3100 });
+    });
+
+    it('mantém o prazo até terminar a leitura do corpo do PageSpeed', async () => {
+      vi.useFakeTimers();
+      const deps = depsDeTeste(corpoTravado);
+      await Promise.all([
+        expect(fetchPageSpeed('example.com', 'mobile', deps)).rejects.toThrow('demorou demais'),
+        vi.runAllTimersAsync(),
+      ]);
     });
 
     it('aborta quando a resposta ultrapassa o timeout', async () => {

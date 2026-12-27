@@ -29,6 +29,7 @@ export const fetchRegistration = async (
   try {
     const response = await deps.fetch(`${base}/domain/${encodeURIComponent(domain)}`, {
       headers: { accept: 'application/rdap+json' },
+      signal: AbortSignal.timeout(10_000),
     });
     const registroRespondeu = isBr || response.redirected;
     if (response.status === 404 && registroRespondeu) return notFound;
