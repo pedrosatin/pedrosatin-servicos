@@ -18,12 +18,13 @@ const irParaOFormulario = (): void => {
 
 export const useBriefing = (siteAnalisado: string | undefined) => {
   const [briefing, setBriefing] = useState<Briefing>(BRIEFING_VAZIO);
+  const [siteEditado, setSiteEditado] = useState(false);
   const [ultimoSite, setUltimoSite] = useState<string | undefined>(undefined);
 
   if (siteAnalisado !== ultimoSite) {
     setUltimoSite(siteAnalisado);
-    if (siteAnalisado && !briefing.currentSite) {
-      setBriefing((prev) => (prev.currentSite ? prev : { ...prev, currentSite: siteAnalisado }));
+    if (siteAnalisado && !siteEditado) {
+      setBriefing({ ...briefing, currentSite: siteAnalisado });
     }
   }
 
@@ -32,5 +33,10 @@ export const useBriefing = (siteAnalisado: string | undefined) => {
     irParaOFormulario();
   };
 
-  return [briefing, setBriefing, escolherNecessidade] as const;
+  const atualizar = (next: Briefing): void => {
+    if (next.currentSite !== briefing.currentSite) setSiteEditado(Boolean(next.currentSite));
+    setBriefing(next);
+  };
+
+  return [briefing, atualizar, escolherNecessidade] as const;
 };

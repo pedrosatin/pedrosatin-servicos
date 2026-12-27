@@ -34,18 +34,20 @@ type Outcome<T> = { value: T; error: null } | { value: null; error: string };
 const runStep = async <T,>(
   step: AuditStep,
   task: () => Promise<T>,
-  describe: (value: T) => string,
+  describe: (value: T) => string | { command: string; detail: string },
   onStep: AuditOptions['onStep'],
 ): Promise<Outcome<T>> => {
   const started = Date.now();
   const { id, label, command } = step;
-  const finish = (status: 'done' | 'failed', detail: string) =>
-    onStep?.({ id, label, command, status, detail, durationMs: Date.now() - started });
+  const finish = (status: 'done' | 'failed', detail: string, finalCommand = command) =>
+    onStep?.({ id, label, command: finalCommand, status, detail, durationMs: Date.now() - started });
   onStep?.({ id, label, command, status: 'running', detail: null, durationMs: null });
 
   try {
     const value = await task();
-    finish('done', describe(value));
+    const info = describe(value);
+    if (typeof info === 'string') finish('done', info);
+    else finish('done', info.detail, info.command);
     return { value, error: null };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Falha inesperada.';
@@ -100,12 +102,12 @@ const describePageSpeed = ({
 
 const listMissingSources = (
   dns: DnsReport | null,
-  contentError: string | null,
+  temHtml: boolean,
   pagespeedError: string | null,
 ): string[] =>
   [
     !dns && 'resolução de DNS',
-    contentError && 'leitura do HTML, robots.txt e sitemap',
+    !temHtml && 'leitura do HTML, robots.txt e sitemap',
     pagespeedError && 'medição do Google (PageSpeed)',
   ].filter((item): item is string => Boolean(item));
 
@@ -123,12 +125,19 @@ export const runAudit = async (
 
   const [registration, email, content, pagespeed] = await Promise.all([
     runStep(steps.registro, () => fetchRegistration(domain), describeRegistration, onStep),
-    dns && runStep(steps.email, () => fetchEmailAuth(domain, dns), describeEmailAuth, onStep),
+    dns && runStep(
+      steps.email, () => fetchEmailAuth(domain, dns),
+      (report) => ({
+        detail: describeEmailAuth(report),
+        command: `dig _dmarc.${report.dmarcDomain ?? domain} TXT`,
+      }),
+      onStep,
+    ),
     runStep(steps.conteudo, () => fetchContent(domain), describeContent, onStep),
     runStep(steps.pagespeed, () => fetchPageSpeed(domain, 'mobile'), describePageSpeed, onStep),
   ]);
 
-  const missing = listMissingSources(dns, content.error, pagespeed.error);
+  const missing = listMissingSources(dns, Boolean(content.value?.html), pagespeed.error);
   const measured = {
     domain,
     dns,

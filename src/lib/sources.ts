@@ -1,7 +1,8 @@
-
+import { comPrazo } from './comPrazo';
 import { AUDIT_ENDPOINT } from './config';
 import { getApexDomain } from './dominio';
-import { parsePsiResponse, type PsiLoadingExperience, type PsiResponse } from './psiGuard';
+import { mapearPageSpeedReport } from './pageSpeedReport';
+import { parsePsiResponse, type PsiResponse } from './psiGuard';
 import {
   parseAuditReport,
   parseDmarcPolicy,
@@ -33,14 +34,14 @@ const resolveRecord = async (
   domain: string,
   type: keyof typeof RECORD_TYPE,
   deps: SourcesDeps,
-): Promise<DohAnswer[]> => {
+): Promise<DohAnswer[]> => comPrazo(10_000, async (signal) => {
   const response = await deps.fetch(
     `${deps.dohEndpoint}?name=${encodeURIComponent(domain)}&type=${type}`,
-    { headers: { accept: 'application/dns-json' } },
+    { headers: { accept: 'application/dns-json' }, signal },
   );
   if (!response.ok) throw new Error(`Falha na consulta DNS (${type}).`);
   return parseDohAnswers(await response.json());
-};
+});
 
 const stripQuotes = (value: string): string => value.replace(/^"|"$/g, '').replace(/"\s+"/g, '');
 
@@ -137,6 +138,7 @@ export const fetchEmailAuth = async (
     hasMx: activeDns.mx.length > 0,
     mxProvider: identifyProvider(activeDns.mx),
     spf: startingWith(activeDns.txt, 'v=spf1'),
+    dmarcDomain: targetDomain,
     dmarc,
     dmarcPolicy: parseDmarcPolicy(policy),
   };
@@ -148,9 +150,10 @@ const MENSAGEM_LIMITE_DO_WORKER =
 export const fetchContent = async (
   domain: string,
   deps: SourcesDeps = defaultSourcesDeps,
-): Promise<ContentReport> => {
+): Promise<ContentReport> => comPrazo(60_000, async (signal) => {
   const res = await deps.fetch(
     `${deps.auditEndpoint}/audit?url=${encodeURIComponent(domain)}`,
+    { signal },
   );
   if (!res.ok) {
     if (res.status === 429) throw new Error(MENSAGEM_LIMITE_DO_WORKER);
@@ -160,18 +163,7 @@ export const fetchContent = async (
     throw new Error(`O servidor de análise falhou (status ${res.status}).`);
   }
   return parseAuditReport(await res.json());
-};
-
-const toScore = (value: number | null | undefined): number | null =>
-  typeof value === 'number' ? Math.round(value * 100) : null;
-
-const readField = (experience: PsiLoadingExperience | undefined, key: string) => ({
-  p75: experience?.metrics?.[key]?.percentile ?? null,
 });
-
-const pickScreenshot = (data: PsiResponse): string | null =>
-  data.lighthouseResult?.fullPageScreenshot?.screenshot?.data ||
-  (data.lighthouseResult?.audits?.['final-screenshot']?.details?.data ?? null);
 
 const PAGESPEED_TENTATIVAS = 3;
 const PAGESPEED_TIMEOUT_MS = 60_000;
@@ -195,7 +187,7 @@ const tentarPageSpeed = async (url: string, deps: SourcesDeps): Promise<Tentativ
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PAGESPEED_TIMEOUT_MS);
   try {
-    const response = await deps.fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timeout));
+    const response = await deps.fetch(url, { signal: controller.signal });
     const data = parsePsiResponse(await response.json());
     if (!data.error && response.ok && data.lighthouseResult) return { kind: 'ok', data };
     if (response.status === 429 && data.code === 'rate_limited') {
@@ -209,6 +201,8 @@ const tentarPageSpeed = async (url: string, deps: SourcesDeps): Promise<Tentativ
         : 'Não foi possível falar com o PageSpeed Insights do Google.',
     );
     return { kind: 'repetir', erro, esperaBaseMs: 1_000 };
+  } finally {
+    clearTimeout(timeout);
   }
 };
 
@@ -226,43 +220,6 @@ const buscarPageSpeedComRetentativas = async (url: string, deps: SourcesDeps): P
     if (tentativa.kind === 'desistir' || numero === PAGESPEED_TENTATIVAS) throw tentativa.erro;
     await esperar(tentativa.esperaBaseMs * 2 ** (numero - 1) + jitterMs());
   }
-};
-
-const mapearPageSpeedReport = (
-  data: PsiResponse,
-  strategy: PageSpeedReport['strategy'],
-): PageSpeedReport => {
-  const audits = data.lighthouseResult?.audits ?? {};
-  const categories = data.lighthouseResult?.categories ?? {};
-  const numeric = (key: string): number | null => audits[key]?.numericValue ?? null;
-
-  const pageExperience = data.loadingExperience;
-  const hasPageData = (pageExperience?.metrics && Object.keys(pageExperience.metrics).length > 0) ?? false;
-  const experience = hasPageData ? pageExperience : data.originLoadingExperience;
-
-  return {
-    strategy,
-    scores: {
-      performance: toScore(categories.performance?.score),
-      seo: toScore(categories.seo?.score),
-      accessibility: toScore(categories.accessibility?.score),
-      bestPractices: toScore(categories['best-practices']?.score),
-    },
-    lab: {
-      lcpMs: numeric('largest-contentful-paint'),
-      serverResponseMs: numeric('server-response-time'),
-      totalBytes: numeric('total-byte-weight'),
-    },
-    field: {
-      available: Boolean(experience?.metrics && Object.keys(experience.metrics).length > 0),
-      lcp: readField(experience, 'LARGEST_CONTENTFUL_PAINT_MS'),
-      cls: readField(experience, 'CUMULATIVE_LAYOUT_SHIFT_SCORE'),
-      inp: readField(experience, 'INTERACTION_TO_NEXT_PAINT'),
-      origin: !hasPageData,
-    },
-    screenshot: pickScreenshot(data),
-    fetchedAt: new Date().toISOString(),
-  };
 };
 
 export const fetchPageSpeed = async (

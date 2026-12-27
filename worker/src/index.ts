@@ -827,7 +827,7 @@ const audit = async (url: URL, env: Env, headers: Record<string, string>): Promi
   countEvent(env, 'audit_started');
   const reply = (report: AuditResponse): Response => {
     countEvent(env, 'audit_completed', report.ok ? 'ok' : 'error');
-    const cacheControl = report.error === undefined ? `public, max-age=${AUDIT_MAX_AGE_S}` : 'no-store';
+    const cacheControl = isCacheableAudit(report) ? `public, max-age=${AUDIT_MAX_AGE_S}` : 'no-store';
     return json(report, 200, { ...headers, 'cache-control': cacheControl });
   };
   const cacheKey = parseTarget(input)?.href;

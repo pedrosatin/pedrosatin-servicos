@@ -20,7 +20,7 @@ describe('audit', () => {
     expect(pageSpeed).not.toHaveBeenCalled();
   });
 
-  const mockResolvedValues = () => {
+  const mockResolvedValues = (comHtml = true) => {
     const mockRegistration: DomainRegistration = {
       found: false,
       registrar: null,
@@ -54,7 +54,14 @@ describe('audit', () => {
         referrerPolicy: null,
         permissionsPolicy: null,
       },
-      html: null,
+      html: comHtml ? {
+        bytes: 100, lang: null, charset: null, title: null, titleLength: 0,
+        metaDescription: null, metaDescriptionLength: 0, canonical: null, robotsMeta: null,
+        viewport: null, h1: [], h2Count: 0, images: { total: 0, withoutAlt: 0, withoutDimensions: 0, lazy: 0 },
+        openGraph: { title: null, description: null, image: null }, twitterCard: null,
+        jsonLdTypes: [], favicon: false, scripts: { total: 0, blocking: 0, external: 0 },
+        stylesheets: 0, inlineStyleBytes: 0, generator: null, hreflang: [], wordCount: 0, platform: null,
+      } : null,
       robots: { found: false, blocksAll: false, sitemaps: [] },
       sitemap: { found: false, url: null, urlCount: null, isIndex: false },
       checkedAt: new Date().toISOString(),
@@ -117,7 +124,7 @@ describe('audit', () => {
     );
   });
 
-  const comRegistro = async (preparar: () => void) => {
+  const comRegistro = async (preparar: () => void, domain = 'example.com') => {
     vi.spyOn(sources, 'fetchDns').mockResolvedValue({ resolves: true, a: ['192.0.2.1'], mx: [], txt: [], hosting: null });
     vi.spyOn(sources, 'fetchEmailAuth').mockResolvedValue({
       hasMx: false,
@@ -129,9 +136,26 @@ describe('audit', () => {
     mockResolvedValues();
     preparar();
     const onStep = vi.fn();
-    const result = await runAudit('example.com', { onStep });
+    const result = await runAudit(domain, { onStep });
     return { result, onStep };
   };
+
+  it('mostra no terminal o domínio consultado para DMARC', async () => {
+    const { onStep } = await comRegistro(() => {
+      vi.mocked(sources.fetchEmailAuth).mockResolvedValue({
+        hasMx: true, mxProvider: null, spf: null, dmarc: null, dmarcPolicy: null,
+        dmarcDomain: 'example.com',
+      });
+    }, 'sub.example.com');
+    expect(onStep).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'email', status: 'done', command: 'dig _dmarc.example.com TXT',
+    }));
+  });
+
+  it('não dá nota para uma resposta 200 sem HTML', async () => {
+    const { result } = await comRegistro(() => mockResolvedValues(false));
+    expect(result.verdict).toEqual({ kind: 'incomplete', missing: ['leitura do HTML, robots.txt e sitemap'] });
+  });
 
   it('diz que o domínio não consta só quando o registro respondeu que não existe', async () => {
     const { onStep } = await comRegistro(() => {});
