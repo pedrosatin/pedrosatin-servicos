@@ -80,6 +80,17 @@ const useSiteParamInicial = (
   }, [runRef, setAvisoFormato, setAvisoRedeSocial, setInput]);
 };
 
+const useRolagemDoLog = ({ steps, phase }: Pick<ReturnType<typeof useAudit>, 'steps' | 'phase'>) => {
+  const logRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (logRef.current && (steps.length > 0 || phase !== 'idle')) {
+      logRef.current.scrollTop = logRef.current.scrollHeight;
+    }
+  }, [steps, phase]);
+
+  return logRef;
+};
+
 export const useAnaliseDaLanding = () => {
   const [input, setInput] = useState('');
   const [desktop, setDesktop] = useState<DesktopMeasurement>({ status: 'idle' });
@@ -87,17 +98,11 @@ export const useAnaliseDaLanding = () => {
   const [avisoFormato, setAvisoFormato] = useState<string | null>(null);
 
   const { phase, steps, result, error, domain, start, reset } = useAudit();
-  const logRef = useRef<HTMLDivElement>(null);
+  const logRef = useRolagemDoLog({ steps, phase });
   const inputRef = useRef<HTMLInputElement>(null);
   const geracao = useRef(0);
   const queuedPresetRef = useRef<string | null>(null);
   const runRef = useRef<(target: string) => Promise<void>>(async () => undefined);
-
-  useEffect(() => {
-    if (logRef.current && (steps.length > 0 || phase !== 'idle')) {
-      logRef.current.scrollTop = logRef.current.scrollHeight;
-    }
-  }, [steps, phase]);
 
   const counts = useMemo(() => (result ? countBySeverity(result.findings) : null), [result]);
   const grouped = useMemo(() => (result ? groupByArea(result.findings) : []), [result]);
