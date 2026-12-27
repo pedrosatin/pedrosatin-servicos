@@ -677,6 +677,7 @@ describe('audit cache', () => {
       install();
       const failed = await worker.fetch(auditRequest(`203.0.113.${ip++}`), {});
       expect(failed.status, name).toBe(200);
+      expect.soft(failed.headers.get('cache-control'), name).toBe('no-store');
       const mock = installFetch(healthySite);
       const report = await readReport(await worker.fetch(auditRequest(`203.0.113.${ip++}`), {}));
       expect(report.ok, name).toBe(true);
