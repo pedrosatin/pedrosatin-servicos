@@ -89,6 +89,7 @@ export const useAnaliseDaLanding = () => {
   const { phase, steps, result, error, domain, start, reset } = useAudit();
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const geracao = useRef(0);
   const queuedPresetRef = useRef<string | null>(null);
   const runRef = useRef<(target: string) => Promise<void>>(async () => undefined);
 
@@ -103,6 +104,7 @@ export const useAnaliseDaLanding = () => {
 
   const run = async (target: string): Promise<void> => {
     if (!target.trim() || phase === 'running') return;
+    const id = ++geracao.current;
     setDesktop({ status: 'idle' });
 
     const redeSocial = avisoDeRedeSocial(target);
@@ -120,7 +122,9 @@ export const useAnaliseDaLanding = () => {
     setDesktop({ status: 'loading' });
 
     const audit = await start(target);
-    await resolverMedicaoComputador(medicao, audit, setDesktop);
+    await resolverMedicaoComputador(medicao, audit, (value) => {
+      if (id === geracao.current) setDesktop(value);
+    });
   };
 
   useEffect(() => {

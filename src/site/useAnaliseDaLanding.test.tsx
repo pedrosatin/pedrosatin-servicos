@@ -105,6 +105,23 @@ describe('useAnaliseDaLanding', () => {
     vi.restoreAllMocks();
   });
 
+  test('descarta a medição atrasada depois de concluir o site enfileirado', async () => {
+    let concluir!: (report: PageSpeedReport) => void;
+    const atrasada = new Promise<PageSpeedReport>((resolve) => { concluir = resolve; });
+    const atual = pagespeed('desktop');
+    vi.mocked(sources.fetchPageSpeed).mockReturnValueOnce(atrasada).mockResolvedValueOnce(atual);
+    const { result } = renderHook(() => useAnaliseDaLanding());
+
+    act(() => result.current.runFor('a.example.com'));
+    await waitFor(() => expect(sources.fetchPageSpeed).toHaveBeenCalledTimes(1));
+    act(() => result.current.runFor('b.example.com'));
+    await terminar();
+    await terminar();
+    await waitFor(() => expect(result.current.desktop.status).toBe('done'));
+    await act(async () => concluir({ ...atual, screenshot: 'anterior' }));
+    expect(result.current.desktop).toEqual({ status: 'done', report: atual });
+  });
+
   test('não analisa com o campo vazio', () => {
     const { result } = renderHook(() => useAnaliseDaLanding());
 
