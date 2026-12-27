@@ -100,12 +100,12 @@ const describePageSpeed = ({
 
 const listMissingSources = (
   dns: DnsReport | null,
-  contentError: string | null,
+  temHtml: boolean,
   pagespeedError: string | null,
 ): string[] =>
   [
     !dns && 'resolução de DNS',
-    contentError && 'leitura do HTML, robots.txt e sitemap',
+    !temHtml && 'leitura do HTML, robots.txt e sitemap',
     pagespeedError && 'medição do Google (PageSpeed)',
   ].filter((item): item is string => Boolean(item));
 
@@ -128,7 +128,7 @@ export const runAudit = async (
     runStep(steps.pagespeed, () => fetchPageSpeed(domain, 'mobile'), describePageSpeed, onStep),
   ]);
 
-  const missing = listMissingSources(dns, content.error, pagespeed.error);
+  const missing = listMissingSources(dns, Boolean(content.value?.html), pagespeed.error);
   const measured = {
     domain,
     dns,
