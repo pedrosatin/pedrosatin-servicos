@@ -1,4 +1,4 @@
-import { parseDohResponse } from './guards.ts';
+import { parseDohResponse, parseUpstreamError } from './guards.ts';
 import {
   canonicalHost,
   embeddedIpv4,
@@ -9,7 +9,6 @@ import {
   parseIpv6,
 } from './ip.ts';
 import { countSitemapUrls, isSitemapIndex, parseHtml, parseRobots } from './parse.ts';
-import { createProxyPageSpeed } from './pagespeed.ts';
 import type { AuditReport, AuditResponse, HtmlReport, RedirectHop, RobotsReport, SitemapReport } from '../../shared/report-types.ts';
 
 export { canonicalHost, ipVerdict, isInternalName };
@@ -433,6 +432,9 @@ const isTimeout = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && 'name' in error &&
   (error.name === 'AbortError' || error.name === 'TimeoutError');
 
+const PAGESPEED_TIMEOUT_MS = 45_000;
+const MAX_PAGESPEED_BYTES = 12_000_000;
+
 const PAGESPEED_CACHE_TTL_MS = 10 * 60 * 1000;
 const PAGESPEED_CACHE_MAX_CHARS = 8_000_000;
 
@@ -569,15 +571,79 @@ class PageSpeedUpstreamBudget {
 
 export const pageSpeedUpstream = new PageSpeedUpstreamBudget();
 
-const proxyPageSpeed = createProxyPageSpeed({
-  json,
-  readBodyLimited,
-  normalizeTarget,
-  allowedOrigins,
-  isTimeout,
-  pageSpeedCache,
-  pageSpeedUpstream,
+const pageSpeedUnavailable = (status: number, headers: Record<string, string>): Response =>
+  json({ error: 'PageSpeed indisponível.' }, status, headers);
+
+const pageSpeedResponse = (body: string, headers: Record<string, string>): Response => new Response(body, {
+  status: 200,
+  headers: {
+    'content-type': 'application/json; charset=utf-8',
+    'x-robots-tag': 'noindex',
+    ...headers,
+    'cache-control': 'no-store',
+  },
 });
+
+const fetchPageSpeed = (target: URL, strategy: string, env: Env): Promise<Response> => {
+  const params = new URLSearchParams({ url: target.toString(), strategy });
+  for (const category of ['performance', 'seo', 'accessibility', 'best-practices']) params.append('category', category);
+  const googleHeaders: Record<string, string> = { referer: `${allowedOrigins(env)[0]}/` };
+  if (env.PSI_KEY) googleHeaders['x-goog-api-key'] = env.PSI_KEY;
+  return fetch(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${params.toString()}`, {
+    headers: googleHeaders,
+    redirect: 'manual',
+    signal: AbortSignal.timeout(PAGESPEED_TIMEOUT_MS),
+  });
+};
+
+const pageSpeedUpstreamError = async (response: Response, headers: Record<string, string>): Promise<Response> => {
+  const reason = await readBodyLimited(response, 4_000)
+    .then(({ text }) => parseUpstreamError(text))
+    .catch(() => undefined);
+  console.warn('pagespeed upstream error', response.status, reason?.status, reason?.reason);
+  return pageSpeedUnavailable(response.status >= 400 && response.status < 600 ? response.status : 502, headers);
+};
+
+interface PageSpeedQuery {
+  target: URL;
+  strategy: string;
+  cacheKey: string;
+}
+
+const fetchAndCachePageSpeed = async (
+  query: PageSpeedQuery, env: Env, headers: Record<string, string>,
+): Promise<Response> => {
+  try {
+    const response = await fetchPageSpeed(query.target, query.strategy, env);
+    if (!response.ok) return await pageSpeedUpstreamError(response, headers);
+    const { text, bytes } = await readBodyLimited(response, MAX_PAGESPEED_BYTES, PAGESPEED_TIMEOUT_MS);
+    if (bytes >= MAX_PAGESPEED_BYTES) return json({ error: 'Resposta do PageSpeed grande demais.' }, 502, headers);
+    pageSpeedCache.set(query.cacheKey, text, Date.now());
+    return pageSpeedResponse(text, headers);
+  } catch (error) {
+    return isTimeout(error)
+      ? json({ error: 'O PageSpeed demorou demais para responder.' }, 504, headers)
+      : pageSpeedUnavailable(502, headers);
+  }
+};
+
+const proxyPageSpeed = async (
+  url: URL, env: Env, headers: Record<string, string>, block: string,
+): Promise<Response> => {
+  const parsed = await normalizeTarget(url.searchParams.get('domain') ?? '');
+  const strategy = url.searchParams.get('strategy') ?? 'mobile';
+  if (!parsed || !['mobile', 'desktop'].includes(strategy)) return json({ error: 'Destino inválido.' }, 400, headers);
+  const target = new URL(parsed.origin);
+  const cacheKey = `${strategy}:${target.href}`;
+  const cached = pageSpeedCache.get(cacheKey, Date.now());
+  if (cached !== null) return pageSpeedResponse(cached, headers);
+  const exhausted = pageSpeedUpstream.reserve(block, Date.now());
+  if (exhausted) {
+    console.warn('pagespeed upstream cap reached', exhausted);
+    return pageSpeedUnavailable(429, headers);
+  }
+  return fetchAndCachePageSpeed({ target, strategy, cacheKey }, env, headers);
+};
 
 type RateLimitRecord = {
   count: number;

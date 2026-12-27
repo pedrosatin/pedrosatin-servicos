@@ -913,38 +913,14 @@ describe('PageSpeed proxy', () => {
     expect(mock.mock.calls.filter(([url]) => String(url).includes('pagespeedonline'))).toHaveLength(2);
   });
 
-  it('coalesces concurrent requests for the same domain without double-spending upstream budget', async () => {
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => { release = resolve; });
-    const mock = installFetch(async () => {
-      await gate;
-      return new Response('{"lighthouseResult":{"ok":true}}', { headers: { 'content-type': 'application/json' } });
-    });
-    const pending = [
-      worker.fetch(pagespeedFor('203.0.113.21', 'example.com'), {}),
-      worker.fetch(pagespeedFor('203.0.113.22', 'example.com/?cb=1'), {}),
-      worker.fetch(pagespeedFor('203.0.113.23', 'example.com/subpagina?cb=2'), {}),
-    ];
-    await vi.waitFor(() => { expect(googleCalls(mock)).toBe(1); });
-    release();
-    const responses = await Promise.all(pending);
-    expect(responses.map((r) => r.status)).toEqual([200, 200, 200]);
-    expect(await Promise.all(responses.map((r) => r.text()))).toEqual([
-      '{"lighthouseResult":{"ok":true}}',
-      '{"lighthouseResult":{"ok":true}}',
-      '{"lighthouseResult":{"ok":true}}',
-    ]);
-    expect(googleCalls(mock)).toBe(1);
-    const googleUrl = new URL(String(mock.mock.calls.find(([u]) => String(u).includes('pagespeedonline'))?.[0]));
-    expect(googleUrl.searchParams.get('url')).toBe('https://example.com/');
-  });
-
   it('normalizes path and query in domain to share cache and budget', async () => {
     const mock = installFetch(() => new Response('{"lighthouseResult":{}}', { headers: { 'content-type': 'application/json' } }));
     for (let i = 0; i < 6; i++) {
       expect((await worker.fetch(pagespeedFor('203.0.113.30', `example.com/?cb=${i}`), {})).status).toBe(200);
     }
     expect(googleCalls(mock)).toBe(1);
+    const googleUrl = new URL(String(mock.mock.calls.find(([u]) => String(u).includes('pagespeedonline'))?.[0]));
+    expect(googleUrl.searchParams.get('url')).toBe('https://example.com/');
   });
 
   it('rejects internal targets and unknown strategies', async () => {
