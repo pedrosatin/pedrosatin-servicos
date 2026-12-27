@@ -6,6 +6,7 @@ import {
   fetchContent,
   defaultSourcesDeps,
 } from './sources';
+import { buildDomainFindings } from './findings/domain';
 import { fetchRegistration } from './registro';
 import type { SourcesDeps } from './sources';
 import type { DnsReport } from './types';
@@ -113,6 +114,23 @@ describe('sources', () => {
   });
 
   describe('fetchEmailAuth', () => {
+    it('aponta a ausência de DMARC no domínio que forneceu o MX', async () => {
+      const domain = 'sub.example.com';
+      const dns = dnsVazio();
+      const consultas: string[] = [];
+      const email = await fetchEmailAuth(domain, dns, depsDeTeste(async (input) => {
+        const params = new URL(String(input)).searchParams;
+        consultas.push(params.get('name') ?? '');
+        return respostaJson({ Answer: params.get('type') === 'MX' ? [{ type: 15, data: '10 mx.example.com.' }] : [] });
+      }));
+      const findings = buildDomainFindings({
+        domain, dns, email, registration: null, content: null, pagespeed: null,
+        pagespeedError: null, contentError: null,
+      });
+      expect(consultas).toContain('_dmarc.example.com');
+      expect(findings.find(({ id }) => id === 'sem-dmarc')?.evidence).toContain('_dmarc.example.com');
+    });
+
     it('consulta DoH injetado no apex e no DMARC', async () => {
       const urls: string[] = [];
       const originalDns = dnsVazio();

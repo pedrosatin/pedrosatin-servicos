@@ -13,6 +13,7 @@ export interface EmailAuthReport {
   hasMx: boolean;
   mxProvider: string | null;
   spf: string | null;
+  dmarcDomain?: string;
   dmarc: string | null;
   dmarcPolicy: 'none' | 'quarantine' | 'reject' | null;
 }

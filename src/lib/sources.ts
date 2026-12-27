@@ -137,6 +137,7 @@ export const fetchEmailAuth = async (
     hasMx: activeDns.mx.length > 0,
     mxProvider: identifyProvider(activeDns.mx),
     spf: startingWith(activeDns.txt, 'v=spf1'),
+    dmarcDomain: targetDomain,
     dmarc,
     dmarcPolicy: parseDmarcPolicy(policy),
   };

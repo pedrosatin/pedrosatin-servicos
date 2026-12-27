@@ -124,7 +124,7 @@ export const buildDomainFindings = ({ registration, email, dns, domain }: Measur
     found && checkDnssec(found),
     email && !email.hasMx ? checkMissingMx() : null,
     email?.hasMx ? checkSpf(email) : null,
-    email?.hasMx ? checkDmarc(email, domain) : null,
+    email?.hasMx ? checkDmarc(email, email.dmarcDomain ?? domain) : null,
     dns && checkDnsResolution(dns),
   ].filter(isFinding);
 };
