@@ -112,8 +112,8 @@ const classifyHost = async (host: string): Promise<HostStatus> => {
   const results = await Promise.allSettled([resolveDoh(host, 'A'), resolveDoh(host, 'AAAA')]);
   const answers = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
   if (answers.some((ip) => ipVerdict(canonicalHost(ip)) !== false)) return 'blocked';
-  if (answers.length > 0) return 'public';
-  return results.some((r) => r.status === 'rejected') ? 'unresolved' : 'blocked';
+  if (results.some((r) => r.status === 'rejected')) return 'unresolved';
+  return answers.length > 0 ? 'public' : 'blocked';
 };
 
 const subrequestBudgets = new WeakMap<DnsCache, { used: number; max: number }>();
@@ -316,9 +316,10 @@ const errorKind = (error: unknown): AuditErrorKind => (error instanceof AuditErr
 const fetchRobots = async (
   origin: string,
   dns: DnsCache,
+  policy: RedirectPolicy,
 ): Promise<{ robots: RobotsReport | null; limitReached: boolean }> => {
   try {
-    const { response } = await followRedirects(new URL(`${origin}/robots.txt`), dns, { maxHops: AUX_MAX_HOPS });
+    const { response } = await followRedirects(new URL(`${origin}/robots.txt`), dns, policy);
     const body = (await readBodyLimited(response, 128_000)).text;
     const looksLikeRobots = response.ok && !/<html/i.test(body.slice(0, 200));
     const robots = looksLikeRobots ? parseRobots(body) : { found: false, blocksAll: false, sitemaps: [] };
@@ -351,12 +352,12 @@ export const auditRobotsAndSitemap = async (
   origin: string,
   dns: DnsCache = new Map(),
 ): Promise<{ robots: RobotsReport | null; sitemap: SitemapReport }> => {
-  const { robots, limitReached } = await fetchRobots(origin, dns);
   const siteHost = new URL(origin).hostname;
   const policy: RedirectPolicy = {
     maxHops: AUX_MAX_HOPS,
     allowUrl: (url) => isSitemapHostAllowed(url.hostname, siteHost),
   };
+  const { robots, limitReached } = await fetchRobots(origin, dns, policy);
   const candidates = [...(robots?.sitemaps ?? []), `${origin}/sitemap.xml`].slice(0, 3);
   const attempts = candidates.map((candidate) => trySitemap(candidate, dns, policy));
 
@@ -629,9 +630,10 @@ const fetchAndCachePageSpeed = async (
 const proxyPageSpeed = async (
   url: URL, env: Env, headers: Record<string, string>, block: string,
 ): Promise<Response> => {
-  const target = await normalizeTarget(url.searchParams.get('domain') ?? '');
+  const parsed = await normalizeTarget(url.searchParams.get('domain') ?? '');
   const strategy = url.searchParams.get('strategy') ?? 'mobile';
-  if (!target || !['mobile', 'desktop'].includes(strategy)) return json({ error: 'Destino inválido.' }, 400, headers);
+  if (!parsed || !['mobile', 'desktop'].includes(strategy)) return json({ error: 'Destino inválido.' }, 400, headers);
+  const target = new URL(parsed.origin);
   const cacheKey = `${strategy}:${target.href}`;
   const cached = pageSpeedCache.get(cacheKey, Date.now());
   if (cached !== null) return pageSpeedResponse(cached, headers);
