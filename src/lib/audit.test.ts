@@ -124,7 +124,7 @@ describe('audit', () => {
     );
   });
 
-  const comRegistro = async (preparar: () => void) => {
+  const comRegistro = async (preparar: () => void, domain = 'example.com') => {
     vi.spyOn(sources, 'fetchDns').mockResolvedValue({ resolves: true, a: ['192.0.2.1'], mx: [], txt: [], hosting: null });
     vi.spyOn(sources, 'fetchEmailAuth').mockResolvedValue({
       hasMx: false,
@@ -136,9 +136,21 @@ describe('audit', () => {
     mockResolvedValues();
     preparar();
     const onStep = vi.fn();
-    const result = await runAudit('example.com', { onStep });
+    const result = await runAudit(domain, { onStep });
     return { result, onStep };
   };
+
+  it('mostra no terminal o domínio consultado para DMARC', async () => {
+    const { onStep } = await comRegistro(() => {
+      vi.mocked(sources.fetchEmailAuth).mockResolvedValue({
+        hasMx: true, mxProvider: null, spf: null, dmarc: null, dmarcPolicy: null,
+        dmarcDomain: 'example.com',
+      });
+    }, 'sub.example.com');
+    expect(onStep).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'email', status: 'done', command: 'dig _dmarc.example.com TXT',
+    }));
+  });
 
   it('não dá nota para uma resposta 200 sem HTML', async () => {
     const { result } = await comRegistro(() => mockResolvedValues(false));
