@@ -13,6 +13,11 @@ interface PageSpeedQuery {
   cacheKey: string;
 }
 
+type InFlightEntry = {
+  promise: Promise<PageSpeedOutcome>;
+  deadline: number;
+};
+
 export type PageSpeedEnv = {
   PSI_KEY?: string;
   ALLOWED_ORIGINS?: string;
@@ -35,6 +40,7 @@ export type PageSpeedProxyDeps = {
   pageSpeedUpstream: {
     reserve: (block: string, now: number) => 'bloco' | 'minuto' | 'hora' | null;
   };
+  timeoutMs?: number;
 };
 
 const pageSpeedUnavailable = (
@@ -55,11 +61,11 @@ const pageSpeedResponse = (body: string, headers: Record<string, string>): Respo
 
 const fetchPageSpeed = (
   deps: PageSpeedProxyDeps,
-  target: URL,
-  strategy: string,
+  query: PageSpeedQuery,
   env: PageSpeedEnv,
+  timeoutMs: number,
 ): Promise<Response> => {
-  const params = new URLSearchParams({ url: target.toString(), strategy });
+  const params = new URLSearchParams({ url: query.target.toString(), strategy: query.strategy });
   for (const category of ['performance', 'seo', 'accessibility', 'best-practices']) {
     params.append('category', category);
   }
@@ -68,7 +74,7 @@ const fetchPageSpeed = (
   return fetch(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${params.toString()}`, {
     headers: googleHeaders,
     redirect: 'manual',
-    signal: AbortSignal.timeout(PAGESPEED_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 };
 
@@ -97,15 +103,12 @@ const fetchAndCachePageSpeed = async (
   deps: PageSpeedProxyDeps,
   query: PageSpeedQuery,
   env: PageSpeedEnv,
+  timeoutMs: number,
 ): Promise<PageSpeedOutcome> => {
   try {
-    const response = await fetchPageSpeed(deps, query.target, query.strategy, env);
+    const response = await fetchPageSpeed(deps, query, env, timeoutMs);
     if (!response.ok) return await pageSpeedUpstreamError(deps, response);
-    const { text, bytes } = await deps.readBodyLimited(
-      response,
-      MAX_PAGESPEED_BYTES,
-      PAGESPEED_TIMEOUT_MS,
-    );
+    const { text, bytes } = await deps.readBodyLimited(response, MAX_PAGESPEED_BYTES, timeoutMs);
     if (bytes >= MAX_PAGESPEED_BYTES) {
       return { kind: 'error', status: 502, error: 'Resposta do PageSpeed grande demais.' };
     }
@@ -118,8 +121,82 @@ const fetchAndCachePageSpeed = async (
   }
 };
 
+const waitWithDeadline = async (
+  entry: InFlightEntry,
+  now: number,
+): Promise<PageSpeedOutcome | null> => {
+  const remaining = entry.deadline - now;
+  if (remaining <= 0) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      entry.promise,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), remaining);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+};
+
+const dropIfCurrent = (
+  table: Map<string, InFlightEntry>,
+  cacheKey: string,
+  entry: InFlightEntry,
+): void => {
+  if (table.get(cacheKey) === entry) table.delete(cacheKey);
+};
+
+const joinInFlight = async (
+  deps: PageSpeedProxyDeps,
+  table: Map<string, InFlightEntry>,
+  cacheKey: string,
+  headers: Record<string, string>,
+): Promise<Response | null> => {
+  const pending = table.get(cacheKey);
+  if (!pending) return null;
+  const shared = await waitWithDeadline(pending, Date.now());
+  if (shared !== null) return toPageSpeedResponse(deps, shared, headers);
+  dropIfCurrent(table, cacheKey, pending);
+  return null;
+};
+
+type RunInFlightArgs = {
+  deps: PageSpeedProxyDeps;
+  table: Map<string, InFlightEntry>;
+  query: PageSpeedQuery;
+  env: PageSpeedEnv;
+  headers: Record<string, string>;
+  timeoutMs: number;
+};
+
+const runInFlight = async ({
+  deps,
+  table,
+  query,
+  env,
+  headers,
+  timeoutMs,
+}: RunInFlightArgs): Promise<Response> => {
+  const startedAt = Date.now();
+  const work = fetchAndCachePageSpeed(deps, query, env, timeoutMs);
+  const entry: InFlightEntry = { promise: work, deadline: startedAt + timeoutMs };
+  table.set(query.cacheKey, entry);
+  try {
+    const outcome = await waitWithDeadline(entry, startedAt);
+    if (outcome === null) {
+      return deps.json({ error: 'O PageSpeed demorou demais para responder.' }, 504, headers);
+    }
+    return toPageSpeedResponse(deps, outcome, headers);
+  } finally {
+    dropIfCurrent(table, query.cacheKey, entry);
+  }
+};
+
 export const createProxyPageSpeed = (deps: PageSpeedProxyDeps) => {
-  const pageSpeedInFlight = new Map<string, Promise<PageSpeedOutcome>>();
+  const pageSpeedInFlight = new Map<string, InFlightEntry>();
+  const timeoutMs = deps.timeoutMs ?? PAGESPEED_TIMEOUT_MS;
 
   return async (
     url: URL,
@@ -136,17 +213,25 @@ export const createProxyPageSpeed = (deps: PageSpeedProxyDeps) => {
     const cacheKey = `${strategy}:${target.href}`;
     const cached = deps.pageSpeedCache.get(cacheKey, Date.now());
     if (cached !== null) return pageSpeedResponse(cached, headers);
-    const pending = pageSpeedInFlight.get(cacheKey);
-    if (pending) return toPageSpeedResponse(deps, await pending, headers);
+
+    if (pageSpeedInFlight.has(cacheKey)) {
+      const joined = await joinInFlight(deps, pageSpeedInFlight, cacheKey, headers);
+      if (joined) return joined;
+    }
+
     const exhausted = deps.pageSpeedUpstream.reserve(block, Date.now());
     if (exhausted) {
       console.warn('pagespeed upstream cap reached', exhausted);
       return pageSpeedUnavailable(deps.json, 429, headers);
     }
-    const work = fetchAndCachePageSpeed(deps, { target, strategy, cacheKey }, env).finally(() => {
-      pageSpeedInFlight.delete(cacheKey);
+
+    return runInFlight({
+      deps,
+      table: pageSpeedInFlight,
+      query: { target, strategy, cacheKey },
+      env,
+      headers,
+      timeoutMs,
     });
-    pageSpeedInFlight.set(cacheKey, work);
-    return toPageSpeedResponse(deps, await work, headers);
   };
 };
