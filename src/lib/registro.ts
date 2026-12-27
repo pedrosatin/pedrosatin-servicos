@@ -1,6 +1,6 @@
 import { getApexDomain } from './dominio';
 import { parseRdapDomain, vcardName, type RdapEvent } from './sourceGuards';
-import { defaultSourcesDeps, type SourcesDeps } from './sources';
+import { comPrazo, defaultSourcesDeps, type SourcesDeps } from './sources';
 import type { DomainRegistration } from './types';
 
 const eventDate = (events: RdapEvent[] | undefined, action: string): string | null =>
@@ -26,10 +26,10 @@ export const fetchRegistration = async (
     source,
   };
 
-  try {
+  return comPrazo<DomainRegistration>(10_000, async (signal) => {
     const response = await deps.fetch(`${base}/domain/${encodeURIComponent(domain)}`, {
       headers: { accept: 'application/rdap+json' },
-      signal: AbortSignal.timeout(10_000),
+      signal,
     });
     const registroRespondeu = isBr || response.redirected;
     if (response.status === 404 && registroRespondeu) return notFound;
@@ -50,7 +50,7 @@ export const fetchRegistration = async (
       dnssec: data.secureDNS?.delegationSigned === true,
       source,
     };
-  } catch {
+  }).catch(() => {
     throw new Error(REGISTRO_INDISPONIVEL);
-  }
+  });
 };

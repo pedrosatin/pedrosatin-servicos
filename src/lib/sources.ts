@@ -29,18 +29,31 @@ export const defaultSourcesDeps: SourcesDeps = {
   dohEndpoint: DOH_ENDPOINT,
 };
 
+export const comPrazo = async <T>(ms: number, consultar: (signal: AbortSignal) => Promise<T>): Promise<T> => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), ms);
+  try {
+    return await consultar(controller.signal);
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('A consulta demorou demais para responder.', { cause: error });
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
 const resolveRecord = async (
   domain: string,
   type: keyof typeof RECORD_TYPE,
   deps: SourcesDeps,
-): Promise<DohAnswer[]> => {
+): Promise<DohAnswer[]> => comPrazo(10_000, async (signal) => {
   const response = await deps.fetch(
     `${deps.dohEndpoint}?name=${encodeURIComponent(domain)}&type=${type}`,
-    { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(10_000) },
+    { headers: { accept: 'application/dns-json' }, signal },
   );
   if (!response.ok) throw new Error(`Falha na consulta DNS (${type}).`);
   return parseDohAnswers(await response.json());
-};
+});
 
 const stripQuotes = (value: string): string => value.replace(/^"|"$/g, '').replace(/"\s+"/g, '');
 
@@ -149,10 +162,10 @@ const MENSAGEM_LIMITE_DO_WORKER =
 export const fetchContent = async (
   domain: string,
   deps: SourcesDeps = defaultSourcesDeps,
-): Promise<ContentReport> => {
+): Promise<ContentReport> => comPrazo(60_000, async (signal) => {
   const res = await deps.fetch(
     `${deps.auditEndpoint}/audit?url=${encodeURIComponent(domain)}`,
-    { signal: AbortSignal.timeout(60_000) },
+    { signal },
   );
   if (!res.ok) {
     if (res.status === 429) throw new Error(MENSAGEM_LIMITE_DO_WORKER);
@@ -162,7 +175,7 @@ export const fetchContent = async (
     throw new Error(`O servidor de análise falhou (status ${res.status}).`);
   }
   return parseAuditReport(await res.json());
-};
+});
 
 const toScore = (value: number | null | undefined): number | null =>
   typeof value === 'number' ? Math.round(value * 100) : null;

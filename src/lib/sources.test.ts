@@ -53,17 +53,19 @@ describe('sources', () => {
     ...overrides,
   });
 
-  it.each([fetchDns, fetchRegistration, fetchContent])('limita o tempo de %s', async (consultar) => {
-    const prazo = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+  it.each([
+    [fetchDns, 'demorou demais'],
+    [fetchRegistration, 'Não foi possível consultar o registro'],
+    [fetchContent, 'demorou demais'],
+  ] as const)('limita a leitura do corpo de %s', async (consultar, mensagem) => {
+    vi.useFakeTimers();
     try {
-      const deps = depsDeTeste(async (_, init) => {
-        init?.signal?.throwIfAborted();
-        return respostaJson({});
-      });
-      await expect(consultar('example.com', deps)).rejects.toThrow();
-      expect(prazo).toHaveBeenCalledWith(expect.any(Number));
+      await Promise.all([
+        expect(consultar('example.com', depsDeTeste(corpoTravado))).rejects.toThrow(mensagem),
+        vi.runAllTimersAsync(),
+      ]);
     } finally {
-      prazo.mockRestore();
+      vi.useRealTimers();
     }
   });
 
