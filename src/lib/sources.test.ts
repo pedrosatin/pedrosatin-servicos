@@ -404,52 +404,25 @@ describe('sources', () => {
       expect(chamadas).toBe(1);
     });
 
-    it('retenta após 429 do Google e devolve sucesso', async () => {
+    it.each([
+      { status: 429, message: 'Too Many Requests', espera: 5_000 },
+      { status: 500, message: 'Internal Server Error', espera: 1_000 },
+    ])('aguarda $espera ms após $status antes de tentar novamente', async ({ status, message, espera }) => {
       vi.useFakeTimers();
-      const cryptoSpy = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((arr) => {
+      vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((arr) => {
         (arr as Uint32Array)[0] = 0;
         return arr;
       });
-
-      let chamadas = 0;
-      const fakeFetch: typeof fetch = async () => {
-        chamadas += 1;
-        if (chamadas === 1) {
-          return respostaJson({ error: { code: 429, message: 'Too Many Requests' } }, 429);
-        }
-        return respostaJson({ lighthouseResult: { categories: {} } });
-      };
+      const fakeFetch = vi.fn<typeof fetch>()
+        .mockResolvedValueOnce(respostaJson({ error: { code: status, message } }, status))
+        .mockResolvedValueOnce(respostaJson({ lighthouseResult: { categories: {} } }));
 
       const promise = fetchPageSpeed('example.com', 'mobile', depsDeTeste(fakeFetch));
-      await vi.advanceTimersByTimeAsync(5000);
+      await vi.advanceTimersByTimeAsync(espera - 1);
+      expect(fakeFetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fakeFetch).toHaveBeenCalledTimes(2);
       await promise;
-
-      expect(chamadas).toBe(2);
-      cryptoSpy.mockRestore();
-    });
-
-    it('retenta após 500 e devolve sucesso', async () => {
-      vi.useFakeTimers();
-      const cryptoSpy = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((arr) => {
-        (arr as Uint32Array)[0] = 0;
-        return arr;
-      });
-
-      let chamadas = 0;
-      const fakeFetch: typeof fetch = async () => {
-        chamadas += 1;
-        if (chamadas === 1) {
-          return respostaJson({ error: { code: 500, message: 'Internal Server Error' } }, 500);
-        }
-        return respostaJson({ lighthouseResult: { categories: {} } });
-      };
-
-      const promise = fetchPageSpeed('example.com', 'mobile', depsDeTeste(fakeFetch));
-      await vi.advanceTimersByTimeAsync(1000);
-      await promise;
-
-      expect(chamadas).toBe(2);
-      cryptoSpy.mockRestore();
     });
 
     it('rejeita quando PSI devolve erro fora do formato { message, code }', async () => {
