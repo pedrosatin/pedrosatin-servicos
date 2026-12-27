@@ -434,7 +434,7 @@
   height: auto;
   aspect-ratio: 3 / 2;
   object-fit: cover;
-  object-position: 50% 15%;
+  object-position: center top;
 }
 
 .lp-hero-photo-tag {
