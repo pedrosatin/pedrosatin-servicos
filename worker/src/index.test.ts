@@ -165,13 +165,32 @@ describe('normalizeTarget', () => {
     expect(await normalizeTarget('example.com')).toBeNull();
   });
 
-  it('accepts a public A record when only the AAAA lookup fails', async () => {
+  it('fails closed when either A or AAAA lookup fails even if the other returns a public IP', async () => {
     const servfail = Response.json({ Status: 2 });
-    const mock = vi.fn(async (input: string | URL | Request) => {
+    const publicAaaa: DnsAnswer[] = [{ type: 28, data: '2606:4700:4700::1111' }];
+
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
       const params = new URL(String(input)).searchParams;
       return params.get('type') === 'AAAA' ? servfail.clone() : Response.json({ Status: 0, Answer: PUBLIC_A });
-    });
-    vi.stubGlobal('fetch', mock);
+    }));
+    expect(await isInternalHost('example.com')).toBe(true);
+    expect(await normalizeTarget('example.com')).toBeNull();
+
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      const params = new URL(String(input)).searchParams;
+      return params.get('type') === 'A' ? servfail.clone() : Response.json({ Status: 0, Answer: publicAaaa });
+    }));
+    expect(await isInternalHost('example.com')).toBe(true);
+    expect(await normalizeTarget('example.com')).toBeNull();
+  });
+
+  it('accepts a public A record when AAAA succeeds with no addresses', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      const params = new URL(String(input)).searchParams;
+      return params.get('type') === 'AAAA'
+        ? Response.json({ Status: 0 })
+        : Response.json({ Status: 0, Answer: PUBLIC_A });
+    }));
     expect((await normalizeTarget('example.com'))?.href).toBe('https://example.com/');
   });
 });
@@ -894,6 +913,40 @@ describe('PageSpeed proxy', () => {
     expect(mock.mock.calls.filter(([url]) => String(url).includes('pagespeedonline'))).toHaveLength(2);
   });
 
+  it('coalesces concurrent requests for the same domain without double-spending upstream budget', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const mock = installFetch(async () => {
+      await gate;
+      return new Response('{"lighthouseResult":{"ok":true}}', { headers: { 'content-type': 'application/json' } });
+    });
+    const pending = [
+      worker.fetch(pagespeedFor('203.0.113.21', 'example.com'), {}),
+      worker.fetch(pagespeedFor('203.0.113.22', 'example.com/?cb=1'), {}),
+      worker.fetch(pagespeedFor('203.0.113.23', 'example.com/subpagina?cb=2'), {}),
+    ];
+    await vi.waitFor(() => { expect(googleCalls(mock)).toBe(1); });
+    release();
+    const responses = await Promise.all(pending);
+    expect(responses.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect(await Promise.all(responses.map((r) => r.text()))).toEqual([
+      '{"lighthouseResult":{"ok":true}}',
+      '{"lighthouseResult":{"ok":true}}',
+      '{"lighthouseResult":{"ok":true}}',
+    ]);
+    expect(googleCalls(mock)).toBe(1);
+    const googleUrl = new URL(String(mock.mock.calls.find(([u]) => String(u).includes('pagespeedonline'))?.[0]));
+    expect(googleUrl.searchParams.get('url')).toBe('https://example.com/');
+  });
+
+  it('normalizes path and query in domain to share cache and budget', async () => {
+    const mock = installFetch(() => new Response('{"lighthouseResult":{}}', { headers: { 'content-type': 'application/json' } }));
+    for (let i = 0; i < 6; i++) {
+      expect((await worker.fetch(pagespeedFor('203.0.113.30', `example.com/?cb=${i}`), {})).status).toBe(200);
+    }
+    expect(googleCalls(mock)).toBe(1);
+  });
+
   it('rejects internal targets and unknown strategies', async () => {
     installFetch(() => new Response('{}'));
     const make = (query: string) => new Request(`https://servicos-api.pedrosatin.com/pagespeed?${query}`, {
@@ -927,7 +980,7 @@ describe('PageSpeed upstream caps', () => {
     const responses: Response[] = [];
     for (let k = 0; k < 32; k++) {
       const ip = `2001:db8:aa:${(0x100 + k).toString(16)}::1`;
-      for (let i = 0; i < 31; i++) responses.push(await worker.fetch(pagespeedFor(ip, `example.com/?n=${k}-${i}`), {}));
+      for (let i = 0; i < 31; i++) responses.push(await worker.fetch(pagespeedFor(ip, `s${k}-${i}.example.com`), {}));
     }
     expect(googleCalls(mock)).toBe(perBlockPerMinute);
     expect(googleCalls(mock)).toBeLessThanOrEqual(perIsolatePerMinute);
@@ -1205,6 +1258,18 @@ describe('sitemap scope', () => {
       : new Response('<urlset><url><loc>https://example.com/</loc></url></urlset>'));
     const report = await auditRobotsAndSitemap('https://example.com');
     expect(report.sitemap).toMatchObject({ found: true, url: 'https://www.example.com/map.xml' });
+  });
+
+  it('does not follow a robots.txt redirect to another host', async () => {
+    const mock = installFetch((url) => {
+      if (url.endsWith('/robots.txt')) {
+        return new Response(null, { status: 302, headers: { location: 'https://third-party.example/secret-probe' } });
+      }
+      return new Response('not found', { status: 404 });
+    });
+    const report = await auditRobotsAndSitemap('https://example.com');
+    expect(report.robots).toBeNull();
+    expect(siteCalls(mock).some((url) => url.includes('third-party.example'))).toBe(false);
   });
 
   it('does not follow a sitemap redirect to another host', async () => {

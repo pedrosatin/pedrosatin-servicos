@@ -112,8 +112,8 @@ const classifyHost = async (host: string): Promise<HostStatus> => {
   const results = await Promise.allSettled([resolveDoh(host, 'A'), resolveDoh(host, 'AAAA')]);
   const answers = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
   if (answers.some((ip) => ipVerdict(canonicalHost(ip)) !== false)) return 'blocked';
-  if (answers.length > 0) return 'public';
-  return results.some((r) => r.status === 'rejected') ? 'unresolved' : 'blocked';
+  if (results.some((r) => r.status === 'rejected')) return 'unresolved';
+  return answers.length > 0 ? 'public' : 'blocked';
 };
 
 const subrequestBudgets = new WeakMap<DnsCache, { used: number; max: number }>();
@@ -316,9 +316,10 @@ const errorKind = (error: unknown): AuditErrorKind => (error instanceof AuditErr
 const fetchRobots = async (
   origin: string,
   dns: DnsCache,
+  policy: RedirectPolicy,
 ): Promise<{ robots: RobotsReport | null; limitReached: boolean }> => {
   try {
-    const { response } = await followRedirects(new URL(`${origin}/robots.txt`), dns, { maxHops: AUX_MAX_HOPS });
+    const { response } = await followRedirects(new URL(`${origin}/robots.txt`), dns, policy);
     const body = (await readBodyLimited(response, 128_000)).text;
     const looksLikeRobots = response.ok && !/<html/i.test(body.slice(0, 200));
     const robots = looksLikeRobots ? parseRobots(body) : { found: false, blocksAll: false, sitemaps: [] };
@@ -351,12 +352,12 @@ export const auditRobotsAndSitemap = async (
   origin: string,
   dns: DnsCache = new Map(),
 ): Promise<{ robots: RobotsReport | null; sitemap: SitemapReport }> => {
-  const { robots, limitReached } = await fetchRobots(origin, dns);
   const siteHost = new URL(origin).hostname;
   const policy: RedirectPolicy = {
     maxHops: AUX_MAX_HOPS,
     allowUrl: (url) => isSitemapHostAllowed(url.hostname, siteHost),
   };
+  const { robots, limitReached } = await fetchRobots(origin, dns, policy);
   const candidates = [...(robots?.sitemaps ?? []), `${origin}/sitemap.xml`].slice(0, 3);
   const attempts = candidates.map((candidate) => trySitemap(candidate, dns, policy));
 
@@ -595,12 +596,24 @@ const fetchPageSpeed = (target: URL, strategy: string, env: Env): Promise<Respon
   });
 };
 
-const pageSpeedUpstreamError = async (response: Response, headers: Record<string, string>): Promise<Response> => {
+type PageSpeedOutcome =
+  | { kind: 'ok'; body: string }
+  | { kind: 'error'; status: number; error: string };
+
+const pageSpeedInFlight = new Map<string, Promise<PageSpeedOutcome>>();
+
+const toPageSpeedResponse = (outcome: PageSpeedOutcome, headers: Record<string, string>): Response =>
+  outcome.kind === 'ok'
+    ? pageSpeedResponse(outcome.body, headers)
+    : json({ error: outcome.error }, outcome.status, headers);
+
+const pageSpeedUpstreamError = async (response: Response): Promise<PageSpeedOutcome> => {
   const reason = await readBodyLimited(response, 4_000)
     .then(({ text }) => parseUpstreamError(text))
     .catch(() => undefined);
   console.warn('pagespeed upstream error', response.status, reason?.status, reason?.reason);
-  return pageSpeedUnavailable(response.status >= 400 && response.status < 600 ? response.status : 502, headers);
+  const status = response.status >= 400 && response.status < 600 ? response.status : 502;
+  return { kind: 'error', status, error: 'PageSpeed indisponível.' };
 };
 
 interface PageSpeedQuery {
@@ -609,38 +622,43 @@ interface PageSpeedQuery {
   cacheKey: string;
 }
 
-const fetchAndCachePageSpeed = async (
-  query: PageSpeedQuery, env: Env, headers: Record<string, string>,
-): Promise<Response> => {
+const fetchAndCachePageSpeed = async (query: PageSpeedQuery, env: Env): Promise<PageSpeedOutcome> => {
   try {
     const response = await fetchPageSpeed(query.target, query.strategy, env);
-    if (!response.ok) return await pageSpeedUpstreamError(response, headers);
+    if (!response.ok) return await pageSpeedUpstreamError(response);
     const { text, bytes } = await readBodyLimited(response, MAX_PAGESPEED_BYTES, PAGESPEED_TIMEOUT_MS);
-    if (bytes >= MAX_PAGESPEED_BYTES) return json({ error: 'Resposta do PageSpeed grande demais.' }, 502, headers);
+    if (bytes >= MAX_PAGESPEED_BYTES) return { kind: 'error', status: 502, error: 'Resposta do PageSpeed grande demais.' };
     pageSpeedCache.set(query.cacheKey, text, Date.now());
-    return pageSpeedResponse(text, headers);
+    return { kind: 'ok', body: text };
   } catch (error) {
     return isTimeout(error)
-      ? json({ error: 'O PageSpeed demorou demais para responder.' }, 504, headers)
-      : pageSpeedUnavailable(502, headers);
+      ? { kind: 'error', status: 504, error: 'O PageSpeed demorou demais para responder.' }
+      : { kind: 'error', status: 502, error: 'PageSpeed indisponível.' };
   }
 };
 
 const proxyPageSpeed = async (
   url: URL, env: Env, headers: Record<string, string>, block: string,
 ): Promise<Response> => {
-  const target = await normalizeTarget(url.searchParams.get('domain') ?? '');
+  const parsed = await normalizeTarget(url.searchParams.get('domain') ?? '');
   const strategy = url.searchParams.get('strategy') ?? 'mobile';
-  if (!target || !['mobile', 'desktop'].includes(strategy)) return json({ error: 'Destino inválido.' }, 400, headers);
+  if (!parsed || !['mobile', 'desktop'].includes(strategy)) return json({ error: 'Destino inválido.' }, 400, headers);
+  const target = new URL(parsed.origin);
   const cacheKey = `${strategy}:${target.href}`;
   const cached = pageSpeedCache.get(cacheKey, Date.now());
   if (cached !== null) return pageSpeedResponse(cached, headers);
+  const pending = pageSpeedInFlight.get(cacheKey);
+  if (pending) return toPageSpeedResponse(await pending, headers);
   const exhausted = pageSpeedUpstream.reserve(block, Date.now());
   if (exhausted) {
     console.warn('pagespeed upstream cap reached', exhausted);
     return pageSpeedUnavailable(429, headers);
   }
-  return fetchAndCachePageSpeed({ target, strategy, cacheKey }, env, headers);
+  const work = fetchAndCachePageSpeed({ target, strategy, cacheKey }, env).finally(() => {
+    pageSpeedInFlight.delete(cacheKey);
+  });
+  pageSpeedInFlight.set(cacheKey, work);
+  return toPageSpeedResponse(await work, headers);
 };
 
 type RateLimitRecord = {
