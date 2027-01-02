@@ -4,6 +4,17 @@ import { render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { LazySection } from './LazySection';
 
+test('exibe o fallback reservado enquanto o chunk da seção ainda carrega', () => {
+  const Pending = lazy(() => new Promise<never>(() => {}));
+  render(
+    <LazySection fallback={<section aria-busy="true">Carregando seção</section>}>
+      <Pending />
+    </LazySection>,
+  );
+
+  expect(screen.getByText('Carregando seção')).toBeVisible();
+});
+
 test('a rejeição do chunk preserva o conteúdo ao redor da seção', async () => {
   const failedImport = lazy(() => Promise.reject(new Error('Chunk indisponível')));
   const Failed = failedImport;
