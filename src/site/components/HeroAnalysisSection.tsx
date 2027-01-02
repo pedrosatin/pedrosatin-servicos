@@ -244,9 +244,9 @@ const AnalysisTerminal: React.FC<AnalysisTerminalProps> = ({
           </button>
         </form>
 
-        <AvisoDoTerminal avisoRedeSocial={avisoRedeSocial} mensagem={avisoFormato ?? error} />
-
         <TerminalOutput phase={phase} steps={steps} onAnalyze={onAnalyze} logRef={logRef} />
+
+        <AvisoDoTerminal avisoRedeSocial={avisoRedeSocial} mensagem={avisoFormato ?? error} />
 
         {phase === 'running' && (
           <p className="lp-waiting">

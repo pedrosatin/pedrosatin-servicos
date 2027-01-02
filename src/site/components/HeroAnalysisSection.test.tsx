@@ -153,7 +153,7 @@ describe('HeroAnalysisSection: problema no endereço ou na análise', () => {
   const aviso = 'Confira o endereço. Use o formato exemplo.com.br';
   const campo = () => screen.getByRole('textbox', { name: 'Endereço do site a analisar' });
 
-  test('o aviso de formato fica logo abaixo do campo, ligado a ele, sem etapas nem "pronta"', () => {
+  test('o aviso de formato fica após a saída do terminal, ligado ao campo, sem etapas nem "pronta"', () => {
     const { container } = renderizar('idle', null, null, {
       avisoFormato: aviso,
       domain: '',
@@ -161,7 +161,9 @@ describe('HeroAnalysisSection: problema no endereço ou na análise', () => {
     });
 
     expect(screen.getByRole('alert')).toHaveTextContent(aviso);
-    expect(container.querySelector('.lp-prompt')?.nextElementSibling).toBe(screen.getByRole('alert'));
+    expect(container.querySelector('.lp-terminal-output')?.nextElementSibling).toBe(
+      screen.getByRole('alert'),
+    );
     expect(campo()).toHaveValue('abc xyz');
     expect(campo()).toBeInvalid();
     expect(campo()).toHaveAccessibleDescription(aviso);

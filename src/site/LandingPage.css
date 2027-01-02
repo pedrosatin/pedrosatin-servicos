@@ -539,7 +539,6 @@
 }
 
 .lp-terminal-output {
-  order: 1;
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -741,7 +740,6 @@
 }
 
 .lp-waiting {
-  order: 3;
   margin-top: auto;
   padding-top: 1rem;
   color: var(--ink-faint);
@@ -750,7 +748,6 @@
 }
 
 .lp-error {
-  order: 2;
   margin-top: 0.75rem;
   padding: 0.65rem 0.8rem;
   background: var(--rust-soft);
@@ -772,7 +769,6 @@
 }
 
 .lp-terminal-summary {
-  order: 3;
   margin-top: auto;
   padding-top: 0.85rem;
   border-top: 1px solid var(--line);
