@@ -539,7 +539,8 @@
 }
 
 .lp-terminal-output {
-  flex: 1;
+  order: 1;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
@@ -626,7 +627,7 @@
 }
 
 .lp-hint {
-  margin-top: 0.25rem;
+  margin-top: 1rem;
   color: var(--ink-faint);
   font-size: 0.78rem;
 }
@@ -665,7 +666,7 @@
 
 .lp-log {
   list-style: none;
-  margin: 0.25rem 0 0;
+  margin: 1rem 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -740,16 +741,18 @@
 }
 
 .lp-waiting {
-  margin-top: 1rem;
+  order: 3;
+  margin-top: auto;
+  padding-top: 1rem;
   color: var(--ink-faint);
   font-size: 0.76rem;
   line-height: 1.55;
 }
 
 .lp-error {
-  margin-top: 0.6rem;
-  min-height: 2.6rem;
-  padding: 0.5rem 0.8rem;
+  order: 2;
+  margin-top: 0.75rem;
+  padding: 0.65rem 0.8rem;
   background: var(--rust-soft);
   color: #f3b5ac;
   font-size: 0.78rem;
@@ -764,11 +767,13 @@
 }
 
 .lp-error:empty {
-  background: transparent;
+  margin: 0;
+  padding: 0;
 }
 
 .lp-terminal-summary {
-  margin-top: 1rem;
+  order: 3;
+  margin-top: auto;
   padding-top: 0.85rem;
   border-top: 1px solid var(--line);
   display: flex;
@@ -949,6 +954,7 @@
 }
 
 .lp-device-caption {
+  width: 100%;
   font-size: 0.7rem;
   color: var(--ink-faint);
   text-align: center;
