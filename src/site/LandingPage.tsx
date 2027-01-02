@@ -23,6 +23,34 @@ import { useHoraDoAparelho } from './useHoraDoAparelho';
 
 const SeletorDeDados = import.meta.env.DEV ? lazy(() => import('../dev/SeletorDeDados')) : null;
 
+const CompareSectionFallback: React.FC = () => (
+  <section className="lp-compare lp-section-fallback" aria-busy="true" aria-label="Carregando comparação">
+    <div className="lp-wrap">
+      <div className="lp-skel-heading" />
+      <div className="lp-skel-sub" />
+      <div className="lp-compare-grid lp-skel-compare-grid" />
+      <div className="lp-metrics">
+        <div className="lp-metric lp-skel-metric" />
+        <div className="lp-metric lp-skel-metric" />
+        <div className="lp-metric lp-skel-metric" />
+        <div className="lp-metric lp-skel-metric" />
+      </div>
+    </div>
+  </section>
+);
+
+const FindingsSectionFallback: React.FC = () => (
+  <section className="lp-findings lp-section-fallback" aria-busy="true" aria-label="Carregando achados">
+    <div className="lp-wrap">
+      <div className="lp-skel-heading" />
+      <div className="lp-groups">
+        <div className="lp-skel-group" />
+        <div className="lp-skel-group" />
+      </div>
+    </div>
+  </section>
+);
+
 export const LandingPage: React.FC = () => {
   const analise = useAnaliseDaLanding();
   const [briefing, setBriefing, escolherNecessidade] = useBriefing(analise.result?.domain);
@@ -62,13 +90,13 @@ export const LandingPage: React.FC = () => {
         />
 
         {analise.mobile && (
-          <LazySection>
+          <LazySection fallback={<CompareSectionFallback />}>
             <CompareSection mobile={analise.mobile} desktop={analise.desktop} result={analise.result} />
           </LazySection>
         )}
 
         {analise.result && (
-          <LazySection>
+          <LazySection fallback={<FindingsSectionFallback />}>
             <FindingsSection result={analise.result} grouped={analise.grouped} domain={analise.domain} />
           </LazySection>
         )}

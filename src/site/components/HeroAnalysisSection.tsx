@@ -35,7 +35,16 @@ const TelaDoAparelho: React.FC<{ phase: AuditPhase; mobile: PageSpeedReport | nu
   domain,
 }) => {
   if (comScreenshot(mobile)) {
-    return <img className="lp-entrada-captura" src={mobile.screenshot} alt={`Como ${domain} aparece em um celular`} />;
+    return (
+      <img
+        className="lp-entrada-captura"
+        src={mobile.screenshot}
+        alt={`Como ${domain} aparece em um celular`}
+        width={360}
+        height={740}
+        decoding="async"
+      />
+    );
   }
   if (phase === 'running') {
     return (
@@ -77,7 +86,13 @@ const HeroIntro: React.FC = () => (
     >
       <span className="lp-hero-photo-frame">
         <picture>
-          <source media="(max-width: 56.25em)" srcSet={`${PROFILE.photoSquareSmall} 168w, ${PROFILE.photoSquare} 300w`} sizes="96px" />
+          <source
+            media="(max-width: 56.25em)"
+            srcSet={`${PROFILE.photoSquareSmall} 168w, ${PROFILE.photoSquare} 300w`}
+            sizes="96px"
+            width={300}
+            height={300}
+          />
           <img
             src={PROFILE.photoSmall}
             srcSet={`${PROFILE.photoSmall} 298w, ${PROFILE.photo} 400w`}
@@ -229,9 +244,9 @@ const AnalysisTerminal: React.FC<AnalysisTerminalProps> = ({
           </button>
         </form>
 
-        <AvisoDoTerminal avisoRedeSocial={avisoRedeSocial} mensagem={avisoFormato ?? error} />
-
         <TerminalOutput phase={phase} steps={steps} onAnalyze={onAnalyze} logRef={logRef} />
+
+        <AvisoDoTerminal avisoRedeSocial={avisoRedeSocial} mensagem={avisoFormato ?? error} />
 
         {phase === 'running' && (
           <p className="lp-waiting">

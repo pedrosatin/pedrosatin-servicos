@@ -519,7 +519,7 @@
 }
 
 .lp-analysis .lp-terminal-meta {
-  min-inline-size: 12ch;
+  min-inline-size: 18ch;
 }
 
 .lp-terminal-body {
@@ -539,7 +539,8 @@
 }
 
 .lp-terminal-output {
-  flex: 1;
+  flex: 0 1 auto;
+  min-height: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
 }
@@ -739,14 +740,15 @@
 }
 
 .lp-waiting {
-  margin-top: 1rem;
+  margin-top: auto;
+  padding-top: 1rem;
   color: var(--ink-faint);
   font-size: 0.76rem;
   line-height: 1.55;
 }
 
 .lp-error {
-  margin-top: 1rem;
+  margin-top: 0.75rem;
   padding: 0.65rem 0.8rem;
   background: var(--rust-soft);
   color: #f3b5ac;
@@ -767,7 +769,7 @@
 }
 
 .lp-terminal-summary {
-  margin-top: 1rem;
+  margin-top: auto;
   padding-top: 0.85rem;
   border-top: 1px solid var(--line);
   display: flex;
@@ -948,6 +950,7 @@
 }
 
 .lp-device-caption {
+  width: 100%;
   font-size: 0.7rem;
   color: var(--ink-faint);
   text-align: center;
@@ -1007,6 +1010,7 @@
   font-weight: 600;
   color: var(--green);
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .lp-verdict-max {
@@ -1036,6 +1040,7 @@
 .lp-count strong {
   font-size: 1.3rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .lp-count span {
@@ -1169,6 +1174,7 @@
   font-size: 1.15rem;
   text-align: center;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .lp-compare-value.good {
@@ -1224,6 +1230,7 @@
   font-size: 1.35rem;
   font-weight: 600;
   color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .lp-metric-hint {
@@ -1235,6 +1242,36 @@
 .lp-findings {
   padding-block: 3.2rem;
   border-bottom: 1px solid var(--line);
+}
+
+.lp-skel-heading {
+  height: 2.2rem;
+  width: min(22rem, 80%);
+  border-radius: 6px;
+  background: var(--bg-raised);
+}
+
+.lp-skel-sub {
+  margin-top: 0.7rem;
+  height: 1.5rem;
+  width: min(36rem, 95%);
+  border-radius: 6px;
+  background: var(--bg-raised);
+}
+
+.lp-skel-compare-grid {
+  min-height: 17.5rem;
+  background: var(--bg-raised);
+}
+
+.lp-skel-metric {
+  min-height: 6.75rem;
+}
+
+.lp-skel-group {
+  min-height: 18rem;
+  border-radius: 6px;
+  background: var(--bg-raised);
 }
 
 .lp-notice {
